@@ -1,0 +1,933 @@
+<title>Routine Feed</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one narrow column — greeting + ring, today's output cards, a quiet "coming up" strip, a tucked-away "manage routines" panel. */
+:root{
+  --bg:#f5f6f8; --card:#ffffff; --fg:#1b1d22; --muted:#5e6470; --faint:#8b919c; --line:#e3e6eb; --chip:#eef0f4;
+  --ok:#1f8a5b; --ok-bg:#e3f4ec; --warn:#a86a00; --warn-bg:#fbf0d9; --bad:#c23b3b; --bad-bg:#fbe5e5; --idle:#7a808b;
+  --violet:#6b4fd1; --violet-bg:#ece8fb; --blue:#2867c5; --blue-bg:#e3eefb; --green:#1f8a5b; --green-bg:#e3f4ec;
+  --amber:#a86a00; --amber-bg:#fbf0d9; --pink:#b23a78; --pink-bg:#f9e6f0; --teal:#0f7c86; --teal-bg:#dff3f4;
+  --display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif; --body:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121418; --card:#1b1e24; --fg:#eceef2; --muted:#a3a9b4; --faint:#7d8390; --line:#2b2f37; --chip:#252932;
+  --ok:#4fcf93; --ok-bg:#16302a; --warn:#f0b54a; --warn-bg:#33291a; --bad:#f08080; --bad-bg:#3a1f22; --idle:#8b919c;
+  --violet:#ab98ff; --violet-bg:#2a2445; --blue:#79aef5; --blue-bg:#1c2a40; --green:#4fcf93; --green-bg:#16302a;
+  --amber:#f0b54a; --amber-bg:#33291a; --pink:#f08fc0; --pink-bg:#3a1f30; --teal:#5fd0d8; --teal-bg:#173236; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121418; --card:#1b1e24; --fg:#eceef2; --muted:#a3a9b4; --faint:#7d8390; --line:#2b2f37; --chip:#252932;
+  --ok:#4fcf93; --ok-bg:#16302a; --warn:#f0b54a; --warn-bg:#33291a; --bad:#f08080; --bad-bg:#3a1f22; --idle:#8b919c;
+  --violet:#ab98ff; --violet-bg:#2a2445; --blue:#79aef5; --blue-bg:#1c2a40; --green:#4fcf93; --green-bg:#16302a;
+  --amber:#f0b54a; --amber-bg:#33291a; --pink:#f08fc0; --pink-bg:#3a1f30; --teal:#5fd0d8; --teal-bg:#173236; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:640px;margin:0 auto;padding-block:28px 48px;display:flex;flex-direction:column;gap:22px}
+h1{font:600 26px/1.2 var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font:600 18px/1.3 var(--display);margin:0}
+.hero{display:flex;align-items:center;gap:18px}
+.hero p{margin:4px 0 0;color:var(--muted)}
+.ring{flex:none}
+.ring text{font:600 18px var(--display);fill:var(--fg)}
+.feed{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit;display:block}
+.card:hover{border-color:var(--faint)}
+.card:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.ch{display:flex;align-items:flex-start;gap:12px}
+.ico{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none}
+.ico svg{width:22px;height:22px}
+.txt{min-width:0;flex:1}
+.big{font:600 19px/1.3 var(--display);margin:0;text-wrap:balance;overflow-wrap:anywhere}
+.sm{font-size:13px;color:var(--muted);margin:2px 0 0}
+.st{font-size:12px;font-weight:500;padding:3px 9px;border-radius:999px;flex:none;white-space:nowrap}
+.st.worked{background:var(--ok-bg);color:var(--ok)} .st.nothing_new{background:var(--chip);color:var(--idle)}
+.st.failed{background:var(--bad-bg);color:var(--bad)} .st.missed{background:var(--warn-bg);color:var(--warn)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.chip{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--chip);overflow-wrap:anywhere}
+.more{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;display:flex;flex-direction:column;gap:10px;cursor:default}
+.more p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.links a,.btn{font:500 13px var(--body);color:var(--fg);background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:6px 10px;text-decoration:none;cursor:pointer}
+.links a:hover,.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600;padding:9px 14px;font-size:14px}
+.btn.danger{color:var(--bad)}
+.hist{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--faint);flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.dot.worked{background:var(--ok)} .dot.nothing_new{background:var(--idle)} .dot.failed{background:var(--bad)} .dot.unknown{background:var(--line)}
+.ctarow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.ctarow .sm{margin:0;flex:1;min-width:180px}
+.ctarow .alt{font-size:12px;color:var(--muted);white-space:nowrap}
+.cta{font:600 14px var(--body);color:var(--card);border-radius:10px;padding:9px 14px;text-decoration:none;white-space:nowrap}
+button.cta{border:0;cursor:pointer}
+.cta:hover{filter:brightness(1.08)}
+.picker{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px;cursor:default}
+.pick{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:start;padding:9px 6px;border-radius:10px}
+.pick:hover{background:var(--chip)}
+.pick input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--violet);cursor:pointer}
+.pick .pt{font-weight:600;font-size:14px;line-height:1.35}
+.pick .pm{font-size:12.5px;color:var(--muted);margin-top:2px}
+.pick .pf{font-size:12.5px;color:var(--faint);margin-top:2px}
+.pick a{font:500 12px var(--body);color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:7px;padding:3px 8px;white-space:nowrap}
+.pickbar{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;padding:10px 6px 2px;background:var(--card);border-top:1px solid var(--line)}
+.pickbar .sm{margin:0;flex:1;min-width:160px}
+.pickbar input{font:13px var(--mono);flex:1;min-width:200px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--chip);color:var(--fg)}
+.label{font-size:12px;color:var(--faint);letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px}
+.up{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.u{border-radius:12px;background:var(--chip);padding:10px 12px;font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.u b{color:var(--fg);font-weight:500}
+.note{font-size:14px;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.note.err{border-style:solid;border-color:var(--warn);background:var(--warn-bg);color:var(--fg)}
+.note p{margin:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.rrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.rrow .txt{min-width:140px}
+form{display:flex;flex-direction:column;gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.field input,.field select{font:15px var(--body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0;width:100%}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.days{display:flex;gap:6px;flex-wrap:wrap}
+.days label{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--fg);background:var(--chip);border-radius:8px;padding:5px 9px;cursor:pointer}
+.err-msg{color:var(--bad);font-size:13px;margin:0}
+textarea.block{width:100%;min-height:180px;font:12px/1.5 var(--mono);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical}
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--fg)}
+.setup{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:4px}
+.shead{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.shead .txt p{margin:2px 0 0}
+.sring{flex:none;width:46px;height:46px}
+.sring text{font:600 13px var(--display);fill:var(--fg)}
+.shead .hide{margin-left:auto;align-self:flex-start;font:500 12px var(--body);background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;padding:0}
+.ssteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.sstep{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.sico{flex:none;width:22px;height:22px;margin-top:1px}
+.sico svg{width:22px;height:22px}
+.sstep.done .sico{color:var(--ok)} .sstep.current .sico{color:var(--blue)} .sstep.todo .sico{color:var(--faint)}
+.stxt{flex:1;min-width:0}
+.stitle{margin:0;font-weight:600;font-size:15px}
+.sstep.todo .stitle{color:var(--muted)}
+.sstep .sm{margin:2px 0 0}
+.sbody{margin-top:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;font-size:14px}
+.sbody p{margin:0}
+.sr{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:6px}
+.sr .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.sr .ok{color:var(--ok);font-size:13px;font-weight:500}
+.sr .wait{color:var(--faint);font-size:13px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.foot{font-size:12px;color:var(--faint);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.footbtns{display:flex;gap:16px}
+.foot button{font:500 12px var(--body);background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;padding:0}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}}
+</style>
+
+<main>
+  <section class="hero">
+    <svg class="ring" width="78" height="78" viewBox="0 0 78 78" aria-hidden="true">
+      <circle cx="39" cy="39" r="31" fill="none" stroke="var(--chip)" stroke-width="9"/>
+      <circle id="arc" cx="39" cy="39" r="31" fill="none" stroke="var(--ok)" stroke-width="9" stroke-linecap="round" stroke-dasharray="0 195" transform="rotate(-90 39 39)" style="opacity:0"/>
+      <text id="ringtxt" x="39" y="45" text-anchor="middle">–</text>
+    </svg>
+    <div>
+      <h1 id="hello">Your routines</h1>
+      <p id="summary">Loading today's results…</p>
+    </div>
+  </section>
+
+  <div id="notice"></div>
+  <section class="setup" id="setup" hidden aria-live="polite"></section>
+  <section class="feed" id="feed" aria-live="polite"></section>
+
+  <section id="upwrap" hidden>
+    <p class="label">Coming up</p>
+    <div class="up" id="up"></div>
+  </section>
+
+  <section class="panel" id="manage" hidden></section>
+
+  <div class="foot"><span id="fresh">Not loaded yet</span><span class="footbtns"><button type="button" id="installbtn" hidden>Install as app</button><button type="button" id="managebtn" hidden>Manage routines</button></span></div>
+</main>
+
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<script>
+const DRIVE = "Google Drive";
+const FOLDER_NAME = "Routine feed";
+const ICONS = {
+  mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+  book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>',
+  bag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg>',
+  chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 20h16"/><path d="m8 15 4-4 3 3 5-6"/></svg>',
+  send:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4z"/></svg>',
+  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
+  star:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>',
+  calendar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'
+};
+const TINTS = ["blue","violet","green","amber","pink","teal"];
+const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const STATUS_LABEL = {worked:"Worked", nothing_new:"Nothing new", failed:"Failed", missed:"Didn't run"};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl = u => (typeof u === "string" && /^https:\/\/[^\s]+$/i.test(u)) ? u : null;
+const slug = s => String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,30);
+
+// --- time helpers --------------------------------------------------------
+function tzOffset(ts, tz){
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:tz,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(ts).map(x=>[x.type,x.value]));
+  return Date.UTC(+p.year, +p.month-1, +p.day, +p.hour, +p.minute, +p.second) - ts;
+}
+function zoned(y,m,d,h,mi,tz){ // wall-clock time in tz -> epoch ms (two passes settle DST edges)
+  const wall = Date.UTC(y,m,d,h,mi);
+  const first = wall - tzOffset(wall, tz);
+  return wall - tzOffset(first, tz);
+}
+function validTz(tz){ try { new Intl.DateTimeFormat("en-US",{timeZone:tz}); return true; } catch { return false; } }
+function slots(r, fromTs, days){
+  const out = [];
+  if (!validTz(r.tz) || !Array.isArray(r.days) || !Array.isArray(r.times)) return out;
+  for (let i = -1; i <= days; i++){
+    const base = new Date(fromTs + i*864e5);
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:r.tz,year:"numeric",month:"2-digit",day:"2-digit",weekday:"short"}).formatToParts(base).map(x=>[x.type,x.value]));
+    if (!r.days.includes(DAYS.indexOf(p.weekday))) continue;
+    for (const t of r.times) if (Array.isArray(t)) out.push(zoned(+p.year, +p.month-1, +p.day, +t[0], +t[1], r.tz));
+  }
+  return [...new Set(out)].sort((a,b)=>a-b);
+}
+const sameLocalDay = (a,b) => new Date(a).toDateString() === new Date(b).toDateString();
+const fmtTime = t => new Date(t).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+function fmtWhen(t){
+  const now = Date.now();
+  if (sameLocalDay(t, now)) return "Today " + fmtTime(t);
+  if (sameLocalDay(t, now + 864e5)) return "Tomorrow " + fmtTime(t);
+  return new Date(t).toLocaleDateString([], {weekday:"short"}) + " " + fmtTime(t);
+}
+function describeSchedule(r){
+  const d = r.days.length === 7 ? "Daily" : (r.days.join() === "1,2,3,4,5" ? "Weekdays" : r.days.map(i=>DAYS[i]).join(", "));
+  const t = r.times.map(([h,m]) => `${((h+11)%12)+1}:${String(m).padStart(2,"0")} ${h<12?"AM":"PM"}`).join(" and ");
+  return `${d} ${t} (${r.tz})`;
+}
+
+// --- parsing --------------------------------------------------------------
+function parseJsonText(s){
+  if (typeof s !== "string") return null;
+  for (const cand of [s, s.replace(/\\([\\`*_{}\[\]()#+\-.!|>~<])/g, "$1")]){
+    try { const o = JSON.parse(cand.trim()); if (o && typeof o === "object") return o; } catch {}
+  }
+  return null;
+}
+function keyOf(title){ const t = String(title||""); const i = t.indexOf("__"); return i > 0 && !t.startsWith("config__") ? t.slice(0,i) : null; }
+function configKeyOf(title){ const m = /^config__([a-z0-9-]+)__/.exec(String(title||"")); return m ? m[1] : null; }
+function cleanConfig(c){
+  if (!c || typeof c !== "object" || !/^[a-z0-9-]{1,30}$/.test(c.key||"")) return null;
+  const r = {
+    key:c.key, name:String(c.name||c.key).slice(0,40), icon:ICONS[c.icon]?c.icon:"bell", tint:TINTS.includes(c.tint)?c.tint:"blue",
+    tz: validTz(c.tz)?c.tz:"UTC",
+    days:(Array.isArray(c.days)?c.days:[]).map(Number).filter(n=>n>=0&&n<=6),
+    times:(Array.isArray(c.times)?c.times:[]).filter(t=>Array.isArray(t)&&t.length===2).map(([h,m])=>[Math.min(23,Math.max(0,+h|0)),Math.min(59,Math.max(0,+m|0))]),
+    url:safeUrl(c.routine_url), cta:null
+  };
+  if (c.cta && safeUrl(c.cta.url) && c.cta.label) r.cta = {label:String(c.cta.label).slice(0,24), url:c.cta.url, hint:String(c.cta.hint||"").slice(0,120)};
+  return r;
+}
+
+// --- state -----------------------------------------------------------------
+let desk = null; // desktop-app namespace (set by desktopSetup); declared up here because render() uses it on first paint
+let mcp = null, folderId = null, folderState = "loading"; // loading | missing | ready | error
+let files = [];             // result files, newest first
+let configFiles = [];       // config files, newest first
+let routines = [];          // cleaned configs
+const entries = new Map();  // fileId -> parsed | {error} | null (loading)
+const configs = new Map();  // fileId -> cleaned config | {error}
+const open = new Set();
+const pickerOpen = new Set(); // result-file ids whose job list is showing
+function picksFor(id){ try { return new Set(JSON.parse(localStorage.getItem("picks:" + id) || "[]")); } catch { return new Set(); } }
+function savePicks(id, set){ try { localStorage.setItem("picks:" + id, JSON.stringify([...set])); } catch {} }
+function itemsOf(e){
+  if (!e || e.error || !Array.isArray(e.items)) return [];
+  return e.items.slice(0, 40).map((it, i) => ({
+    n: Number.isInteger(it && it.n) ? it.n : i + 1,
+    company: String((it && it.company) || "").slice(0, 60), role: String((it && it.role) || "").slice(0, 90),
+    location: String((it && it.location) || "").slice(0, 60), note: String((it && it.note) || "").slice(0, 80),
+    fit: String((it && it.fit) || "").slice(0, 140), url: safeUrl(it && it.url)
+  })).filter(it => it.company || it.role);
+}
+let lastFetch = null, problem = null, manageOpen = false, formState = null; // formState: {editing:key|null, block:null|string}
+let installState = null;    // desktop install: "app" (running as the app) | "installed" | "available" | "unavailable" | null (unknown)
+let copiedKey = null;       // routine whose paste block was just copied from the setup checklist
+function lsGet(k){ try { return localStorage.getItem(k); } catch { return null; } }
+function lsSet(k, v){ try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
+
+function latestFor(key){ return files.find(f => keyOf(f.title) === key) || null; }
+
+// --- rendering --------------------------------------------------------------
+function render(){
+  const now = Date.now(), hour = new Date().getHours();
+  $("hello").textContent = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  $("managebtn").hidden = folderState !== "ready";
+  renderManage();
+
+  const mode = setupMode();
+  renderSetup(mode);
+  if (mode === "full"){
+    ring(0,0,false);
+    $("summary").textContent = "Let's set up your feed.";
+    $("feed").innerHTML = ""; $("upwrap").hidden = true; appBadge(0); footer(); return;
+  }
+
+  const today = [], coming = [];
+  for (const r of routines){
+    const s = slots(r, now, 8);
+    const todaySlots = s.filter(t => sameLocalDay(t, now));
+    const next = s.find(t => t > now);
+    const f = latestFor(r.key);
+    const e = f ? entries.get(f.id) : null;
+    const reportedAt = e && !e.error ? (Date.parse(e.finished_at) || Date.parse(f.createdTime)) : (f ? Date.parse(f.createdTime) : null);
+    const reportedToday = reportedAt && sameLocalDay(reportedAt, now);
+    const dueEarlierToday = todaySlots.some(t => t < now - 3*36e5);
+    const firstDue = configCreated(r.key); // don't flag runs that were due before the routine was added
+    if (reportedToday) today.push({r, f, e, status: (e && !e.error && STATUS_LABEL[e.status]) ? e.status : "worked"});
+    else if (dueEarlierToday && lastFetch && todaySlots.some(t => t < now - 3*36e5 && t > firstDue)) today.push({r, f:null, e:null, status:"missed"});
+    if (next && (!reportedToday || todaySlots.some(t => t > now))) coming.push({r, next});
+  }
+
+  const scheduledToday = routines.filter(r => slots(r, now, 1).some(t => sameLocalDay(t, now)) || today.some(x => x.r === r)).length;
+  const done = today.filter(x => x.status !== "missed").length;
+  const bad = today.filter(x => x.status === "failed" || x.status === "missed").length;
+  ring(done, scheduledToday, bad > 0);
+  appBadge(bad);
+  if (!lastFetch && !problem) $("summary").textContent = "Loading today's results…";
+  else if (problem && !lastFetch) $("summary").textContent = "Can't read your results right now.";
+  else {
+    const left = coming.filter(c => sameLocalDay(c.next, now)).length;
+    $("summary").textContent = `${done} done today` + (bad ? `, ${bad} need${bad===1?"s":""} a look` : ", nothing failed") + (left ? `. ${left} more later today.` : ".");
+  }
+
+  if (!today.length){
+    $("feed").innerHTML = lastFetch ? `<div class="note"><p>${files.length ? "Nothing has reported yet today." : "No results yet. Each routine adds a card here after its next run."} Upcoming runs are listed below.</p></div>` : "";
+  } else {
+    const order = {failed:0, missed:1, worked:2, nothing_new:3};
+    today.sort((a,b) => order[a.status]-order[b.status]);
+    $("feed").innerHTML = today.map(cardHtml).join("");
+  }
+  $("upwrap").hidden = !coming.length;
+  $("up").innerHTML = coming.sort((a,b)=>a.next-b.next).map(c =>
+    `<div class="u"><span style="color:var(--${c.r.tint})">${esc(c.r.name)}</span><b>${esc(fmtWhen(c.next))}</b></div>`).join("");
+  footer();
+}
+function configCreated(key){
+  const all = configFiles.filter(f => configKeyOf(f.title) === key);
+  const oldest = all[all.length-1];
+  return oldest ? Date.parse(oldest.createdTime) : 0;
+}
+function ring(done, total, warn){
+  const C = 2*Math.PI*31, frac = total ? done/total : 0;
+  $("arc").setAttribute("stroke-dasharray", `${(C*frac).toFixed(1)} ${C.toFixed(1)}`);
+  $("arc").setAttribute("stroke", warn ? "var(--warn)" : "var(--ok)");
+  $("arc").style.opacity = frac > 0 ? 1 : 0;
+  $("ringtxt").textContent = total ? `${done}/${total}` : "–";
+}
+let stage = "starting";
+const withTimeout = (p, ms, fallback) => Promise.race([p, new Promise(r => setTimeout(() => r(fallback), ms))]);
+function footer(){ $("fresh").textContent = lastFetch ? "Updated " + fmtTime(lastFetch) : (problem ? "Not loaded" : folderState === "missing" ? "Not set up yet" : `Loading… (${stage})`); }
+
+// --- setup checklist: guides a new person through Drive, folder, routines and the app; each step checks itself off ---
+const S_ICON = {
+  done:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg>',
+  current:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>',
+  todo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/></svg>'
+};
+const CONSENT_CODES = ["approval_required","not_in_manifest","consent_required"];
+function everReported(key){ // result files are trashed after 7 days, so remember on this computer that a routine has reported once
+  if (files.some(f => keyOf(f.title) === key)){ if (lsGet("seen:" + key) !== "1") lsSet("seen:" + key, "1"); return true; }
+  return lsGet("seen:" + key) === "1";
+}
+function setupSteps(){
+  const drive = folderState === "missing" || folderState === "ready";
+  const folder = folderState === "ready";
+  const waiting = folder ? routines.filter(r => !everReported(r.key)) : [];
+  const routinesDone = folder && routines.length > 0 && !waiting.length;
+  const app = installState === "app" || installState === "installed";
+  return {drive, folder, routinesDone, app, waiting, count:[drive, folder, routinesDone, app].filter(Boolean).length};
+}
+// "full": setup is the whole page; "strip": shown above today's cards until done or hidden; null: not shown
+function setupMode(){
+  if (folderState === "missing" || (folderState === "ready" && !routines.length) || (!folderId && problem)) return "full";
+  if (folderState !== "ready" || !lastFetch) return null;
+  if (setupSteps().count === 4 || lsGet("setupHidden") === "1") return null;
+  return "strip";
+}
+function driveHelp(){
+  const code = problem && problem.code;
+  if (code === "no_mcp") return `<p>Open this page in the Claude desktop app or on claude.ai. It reads your Google Drive through your Claude connectors, which only work there.</p>`;
+  if (CONSENT_CODES.includes(code)) return `<p>This page needs your OK to use your Google Drive.</p><button class="btn primary" type="button" data-act="allowdrive">Allow Google Drive</button>`;
+  let msg = `Couldn't reach Google Drive (${esc(code || "no answer yet")}).`;
+  if (code === "server_not_connected" || code === "server_not_found") msg = `Connect Google Drive to your Claude account: on claude.ai, open Settings → Connectors and add Google Drive. Then come back here.`;
+  else if (code === "needs_reauth") msg = `Your Google Drive connection expired. Reconnect it in claude.ai Settings → Connectors, then come back here.`;
+  else if (code === "selection_required") msg = `You have more than one Google Drive connection. Pick one in the prompt claude.ai shows.`;
+  else if (code === "blocked_by_policy") msg = `Your organization's settings block Google Drive here.`;
+  return `<p>${msg}</p><button class="btn" type="button" data-act="recheck">Check again</button>`;
+}
+function stepHtml(state, title, sub, body){
+  return `<li class="sstep ${state}"><span class="sico" aria-hidden="true">${S_ICON[state]}</span><div class="stxt">
+    <p class="stitle">${title}<span class="sr-only"> (${state === "done" ? "done" : state === "current" ? "to do now" : "later"})</span></p>
+    ${sub ? `<p class="sm">${sub}</p>` : ""}${body && state === "current" ? `<div class="sbody">${body}</div>` : ""}</div></li>`;
+}
+function routineRows(){
+  const now = Date.now();
+  return routines.map(r => {
+    if (everReported(r.key)) return `<div class="sr"><div class="top"><b>${esc(r.name)}</b><span class="ok">✓ Reporting</span></div></div>`;
+    const next = slots(r, now, 8).find(t => t > now);
+    const open = r.url ? claudeLink(r.url, "2. Open routine", "btn") : `<span class="sm" style="margin:0">2. Open it at claude.ai/code/routines</span>`;
+    return `<div class="sr"><div class="top"><b>${esc(r.name)}</b><span class="wait">Waiting for its first run${next ? " · " + esc(fmtWhen(next)) : ""}</span></div>
+      <div class="links"><button class="btn" type="button" data-act="copyblock" data-key="${esc(r.key)}">${copiedKey === r.key ? "Copied ✓" : "1. Copy block"}</button>${open}</div>
+      <p class="sm" style="margin:0">3. Edit its instructions, paste the block at the very end, and save. This step checks itself off after the routine's next run.</p></div>`;
+  }).join("");
+}
+function renderSetup(mode){
+  const box = $("setup");
+  $("notice").hidden = mode === "full" && !(folderState === "missing" || folderState === "ready"); // step 1 shows the Drive message instead
+  box.hidden = !mode;
+  if (!mode){ box.innerHTML = ""; return; }
+  const s = setupSteps();
+  const C = 2*Math.PI*18, frac = s.count/4;
+  const st1 = s.drive ? "done" : "current";
+  const st2 = s.folder ? "done" : s.drive ? "current" : "todo";
+  const st3 = s.routinesDone ? "done" : s.folder ? "current" : "todo";
+  const st4 = s.app ? "done" : s.folder ? "current" : "todo";
+  const b3 = !routines.length
+    ? `<p>Add each routine you want on this page. You say when it runs, then paste a short block into the routine so it reports here.</p><button class="btn primary" type="button" data-act="add">Add a routine</button>`
+    : `${routineRows()}<button class="btn" type="button" data-act="add">Add another routine</button>`;
+  const b4 = installState === "available"
+    ? `<p>Gives the feed its own window and Dock icon. After installing, right-click the Dock icon → Options → Keep in Dock.</p><button class="btn primary" type="button" data-act="install">Install as app</button><span class="sm" id="installmsg"></span>`
+    : `<p>Optional. Open this page in the Claude desktop app to install it as its own app.</p>`;
+  box.innerHTML = `<div class="shead">
+      <svg class="sring" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="18" fill="none" stroke="var(--chip)" stroke-width="6"/>
+        <circle cx="23" cy="23" r="18" fill="none" stroke="var(--ok)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 23 23)" style="opacity:${frac ? 1 : 0}"/>
+        <text x="23" y="28" text-anchor="middle">${s.count}/4</text></svg>
+      <div class="txt"><h2>Set up your feed</h2><p class="sm">About 5 minutes. Each step checks itself off.</p></div>
+      ${mode === "strip" ? `<button class="hide" type="button" data-act="hidesetup">Hide</button>` : ""}
+    </div>
+    <ol class="ssteps">
+      ${stepHtml(st1, "Google Drive connected", s.drive ? "Your routines leave their results in your Drive." : "", driveHelp())}
+      ${stepHtml(st2, s.folder ? "Feed folder created" : "Create your feed folder", s.folder ? `"${FOLDER_NAME}" in your Google Drive` : "",
+        `<p>Creates a folder called "${FOLDER_NAME}" in your Google Drive. Your routines leave their results there.</p><button class="btn primary" type="button" data-act="setup">Create my folder</button><p class="err-msg" id="setuperr" hidden></p>`)}
+      ${stepHtml(st3, "Connect your routines", s.routinesDone ? `All ${routines.length} reporting` : routines.length ? `${routines.length - s.waiting.length} of ${routines.length} reporting` : "", b3)}
+      ${stepHtml(st4, "Make it an app", s.app ? (installState === "app" ? "You're in the app" : "Installed on this computer") : "", b4)}
+    </ol>`;
+}
+
+function appLinkOf(web){
+  if (typeof web !== "string" || !web.startsWith("https://claude.ai/")) return "";
+  const u = "claude://claude.ai/" + web.slice("https://claude.ai/".length);
+  return /^claude:\/\/claude\.ai\/code\/(session_[A-Za-z0-9]+|routines\/trig_[A-Za-z0-9]+)$/.test(u) ? u : "";
+}
+function claudeLink(web, label, cls, style, extra){
+  const app = appLinkOf(web), inApp = !!(desk && desk.childProcess);
+  const st = style ? ` style="${style}"` : "", x = extra || "";
+  if (inApp && app) return `<button type="button" class="${cls}" data-app="${esc(app)}"${st}${x}>${label}</button>`;
+  return `<a class="${cls}" href="${esc(web)}" target="_blank" rel="noopener"${st}${x}>${label}</a>`;
+}
+function cardHtml(x){
+  const {r, f, e, status} = x;
+  const ok = e && !e.error;
+  const headline = status === "missed" ? `${r.name} hasn't reported today` : ok ? (e.headline || r.name) : (e && e.error ? "Result file couldn't be read" : "Loading…");
+  const when = ok && e.finished_at ? fmtTime(Date.parse(e.finished_at)) : f ? fmtTime(Date.parse(f.createdTime)) : "";
+  const chips = ok && Array.isArray(e.chips) ? e.chips.slice(0,4) : [];
+  const isOpen = open.has(r.key);
+  // If the run reported its own conversation link, the card's button opens that run instead of the routine page.
+  const RUN_RE = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/;
+  const runUrl = ok ? ([e.run_url].concat((Array.isArray(e.links) ? e.links : []).map(l => l && l.url)).find(u => typeof u === "string" && RUN_RE.test(u)) || null) : null;
+  const ctaWeb = runUrl || (r.cta && r.cta.url);
+  // claude.ai links open inside the Claude desktop app via its claude:// scheme; a small browser link stays as a backup.
+  const items = status === "worked" ? itemsOf(e) : [];
+  const showPicker = items.length && f && pickerOpen.has(f.id);
+  let picker = "";
+  if (showPicker){
+    const chosen = picksFor(f.id);
+    const nums = items.filter(it => chosen.has(it.n)).map(it => it.n);
+    const msg = nums.length ? `Go ahead with ${nums.join(", ")}.` : "";
+    picker = `<div class="picker" data-stop="1">
+      ${items.map(it => `<label class="pick">
+        <input type="checkbox" data-pick="${it.n}" data-file="${esc(f.id)}" ${chosen.has(it.n) ? "checked" : ""}>
+        <div><div class="pt">${it.n}. ${esc(it.company)}${it.role ? " — " + esc(it.role) : ""}</div>
+          ${(it.location || it.note) ? `<div class="pm">${esc([it.location, it.note].filter(Boolean).join(" · "))}</div>` : ""}
+          ${it.fit ? `<div class="pf">${esc(it.fit)}</div>` : ""}</div>
+        ${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">Posting ↗</a>` : "<span></span>"}
+      </label>`).join("")}
+      <div class="pickbar">
+        ${nums.length
+          ? `<input readonly id="picktext-${esc(f.id)}" value="${esc(msg)}">${claudeLink(ctaWeb, "Copy &amp; open run →", "cta", `background:var(--${r.tint})`, ` data-copy="${esc(msg)}" data-file="${esc(f.id)}"`)}`
+          : `<span class="sm">Tick the jobs you want. Then copy your picks and paste them into today's run.</span>`}
+      </div>
+    </div>`;
+  }
+  let more = "";
+  if (isOpen){
+    const details = status === "missed"
+      ? "It was due earlier today. If it runs on your computer, the computer may have been asleep; it usually catches up when it wakes."
+      : ok ? String(e.details || "") : "";
+    const links = (ok && Array.isArray(e.links) ? e.links : []).map(l => safeUrl(l && l.url) ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label || "Open")}</a>` : "").join("");
+    const hist = files.filter(g => keyOf(g.title) === r.key).slice(0,7).reverse().map(g => {
+      const ge = entries.get(g.id); const st = ge && !ge.error && STATUS_LABEL[ge.status] ? ge.status : "unknown";
+      return `<span class="dot ${st}" title="${esc(new Date(g.createdTime).toLocaleString())}"></span>`;
+    }).join("");
+    more = `<div class="more" data-stop="1">
+      ${details ? `<p>${esc(details)}</p>` : ""}
+      <div class="links">${links}
+        ${r.url ? claudeLink(r.url, "Open routine (runs, run now, pause)", "btn") : ""}
+        ${f && safeUrl(f.viewUrl) ? `<a href="${esc(f.viewUrl)}" target="_blank" rel="noopener">Raw result</a>` : ""}
+      </div>
+      ${hist ? `<div class="hist">Recent runs ${hist}</div>` : ""}
+    </div>`;
+  }
+  return `<div class="card" role="button" tabindex="0" aria-expanded="${isOpen}" data-key="${esc(r.key)}">
+    <div class="ch">
+      <div class="ico" style="background:var(--${r.tint}-bg);color:var(--${r.tint})">${ICONS[r.icon]}</div>
+      <div class="txt"><p class="big">${esc(headline)}</p><p class="sm">${esc(r.name)}${when ? " · " + esc(when) : ""}</p></div>
+      <span class="st ${status}">${STATUS_LABEL[status]}</span>
+    </div>
+    ${chips.length ? `<div class="chips">${chips.map(c => `<span class="chip">${esc(c)}</span>`).join("")}</div>` : ""}
+    ${items.length && f ? `<div class="ctarow"><button type="button" class="cta" data-picker="${esc(f.id)}" style="background:var(--${r.tint});border:0;cursor:pointer">${showPicker ? "Hide jobs" : `Pick jobs (${items.length})`}</button><span class="sm">${showPicker ? "Your ticks are kept on this computer." : "See the list here and tick the ones you want."}</span></div>${picker}` : r.cta && status === "worked" ? `<div class="ctarow">${claudeLink(ctaWeb, esc(r.cta.label) + " →", "cta", `background:var(--${r.tint})`)}${runUrl ? `<span class="sm">Opens today's run. Reply there with what you want.</span>` : r.cta.hint ? `<span class="sm">${esc(r.cta.hint)}</span>` : ""}</div>` : ""}
+    ${more}
+  </div>`;
+}
+
+// --- manage panel ------------------------------------------------------------
+function renderManage(){
+  const p = $("manage");
+  p.hidden = !(manageOpen || formState);
+  if (p.hidden) return;
+  if (formState && formState.block){
+    p.innerHTML = `<h2>Paste this into "${esc(formState.name)}"</h2>
+      <ol class="steps"><li>Copy the block below.</li><li>Open the routine${formState.url ? ` (<a href="${esc(formState.url)}" target="_blank" rel="noopener">open it</a>)` : " on claude.ai/code/routines"}, edit its instructions, paste the block at the very end, and save.</li><li>Its first result shows up here after its next run.</li></ol>
+      <textarea class="block" id="blocktext" readonly>${esc(formState.block)}</textarea>
+      <div class="links"><button class="btn primary" type="button" data-act="copy">Copy block</button><button class="btn" type="button" data-act="closeform">Done</button><span class="sm" id="copied"></span></div>`;
+    return;
+  }
+  if (formState){
+    const r = formState.editing ? routines.find(x => x.key === formState.editing) : null;
+    const tz = r ? r.tz : (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+    const times = r ? r.times.map(([h,m]) => `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`).join(", ") : "09:00";
+    const days = r ? r.days : [1,2,3,4,5];
+    p.innerHTML = `<h2>${r ? "Edit " + esc(r.name) : "Add a routine"}</h2>
+    <form id="rform" novalidate>
+      <div class="row2">
+        <label class="field">Name shown on the card<input id="f-name" maxlength="40" value="${esc(r ? r.name : "")}" placeholder="Morning news digest"></label>
+        <label class="field">Icon<select id="f-icon">${Object.keys(ICONS).map(k => `<option value="${k}" ${r && r.icon===k ? "selected" : ""}>${k}</option>`).join("")}</select></label>
+      </div>
+      <div class="field">Days it runs<div class="days">${DAYS.map((d,i) => `<label><input type="checkbox" class="f-day" value="${i}" ${days.includes(i) ? "checked" : ""}>${d}</label>`).join("")}</div></div>
+      <div class="row2">
+        <label class="field">Time(s), 24-hour, comma separated<input id="f-times" value="${esc(times)}" placeholder="08:00, 19:30"></label>
+        <label class="field">Time zone the routine uses<input id="f-tz" value="${esc(tz)}" placeholder="America/New_York"></label>
+      </div>
+      <label class="field">Routine link (open the routine on claude.ai and copy the address)<input id="f-url" value="${esc(r && r.url ? r.url : "")}" placeholder="https://claude.ai/code/routines/trig_..."></label>
+      <div class="row2">
+        <label class="field">Optional button label<input id="f-ctal" maxlength="24" value="${esc(r && r.cta ? r.cta.label : "")}" placeholder="Pick jobs"></label>
+        <label class="field">Optional button link<input id="f-ctau" value="${esc(r && r.cta ? r.cta.url : "")}" placeholder="https://..."></label>
+      </div>
+      <p class="err-msg" id="formerr" hidden></p>
+      <div class="links"><button class="btn primary" type="submit" id="savebtn">${r ? "Save changes" : "Add routine"}</button><button class="btn" type="button" data-act="closeform">Cancel</button></div>
+    </form>`;
+    $("rform").addEventListener("submit", saveRoutine);
+    p.querySelectorAll("input").forEach(i => i.addEventListener("input", () => { $("formerr").hidden = true; }));
+    return;
+  }
+  p.innerHTML = `<h2>Your routines</h2>
+    ${routines.map(r => `<div class="rrow"><div class="ico" style="background:var(--${r.tint}-bg);color:var(--${r.tint})">${ICONS[r.icon]}</div>
+      <div class="txt"><b>${esc(r.name)}</b><p class="sm">${esc(describeSchedule(r))}</p></div>
+      <div class="links"><button class="btn" type="button" data-act="block" data-key="${esc(r.key)}">Paste block</button><button class="btn" type="button" data-act="edit" data-key="${esc(r.key)}">Edit</button><button class="btn danger" type="button" data-act="remove" data-key="${esc(r.key)}">Remove</button></div></div>`).join("") || `<p class="sm">No routines yet.</p>`}
+    <div class="links"><button class="btn primary" type="button" data-act="add">Add a routine</button>${setupMode() === null && setupSteps().count < 4 ? `<button class="btn" type="button" data-act="showsetup">Setup checklist</button>` : ""}<button class="btn" type="button" data-act="closemanage">Close</button></div>
+    <p class="err-msg" id="manageerr" hidden></p>`;
+}
+
+function feedBlock(key){
+  return `
+
+FINAL STEP — WRITE TO THE ROUTINE FEED (always do this, last, even if an earlier step said to stop, stop silently, or the run failed or found nothing)
+The user has a feed page that shows what each routine did today. It reads small result files from one Google Drive folder.
+1. With the Google Drive connector, call create_file with:
+   - parentId: "${folderId}" (the "${FOLDER_NAME}" folder)
+   - title: "${key}__<current UTC time as YYYY-MM-DDTHH-MM-SSZ>.json"
+   - contentMimeType: "application/json", disableConversionToGoogleType: true
+   - textContent: ONE JSON object, nothing else:
+     {"routine":"${key}","status":"worked" | "nothing_new" | "failed","finished_at":"<ISO 8601 UTC>","headline":"<the main output in one line, max 70 chars>","chips":["<up to 4 short facts, max 25 chars each>"],"details":"<plain text, max 400 chars: what was done, anything the user must do>","links":[{"label":"<short>","url":"<https link>"}]}
+   The headline is the most useful thing this run produced, e.g. "3 emails need a reply" or "Nothing new today" (status nothing_new).
+   status: "worked" = did its job and produced something; "nothing_new" = ran fine but there was nothing to do; "failed" = could not finish (say why in details).
+   If this run gives the user a numbered list to choose from, also add "items": [{"n":<number>,"company":"<name>","role":"<title>","location":"<place>","note":"<max 80 chars>","fit":"<max 140 chars>","url":"<https link>"}] (same numbers as in your message, max 40); the page shows them as a checklist.
+   Also add "run_url": this conversation's link, "https://claude.ai/code/session_<id>". To get <id>, run with Bash: printenv | grep -oE '(cse|session)_[A-Za-z0-9]{20,}' | head -1 — and if it starts with "cse_", replace that with "session_". If nothing is found, leave run_url out. Never write any other environment value anywhere.
+   Privacy: names of companies, titles, dates and counts are fine. Never include email bodies, email addresses, phone numbers, or personal details about other people. Links only if they start with https://.
+2. Then call search_files with query "parentId = '${folderId}' and title contains '${key}__' and createdTime < '<UTC time 7 days ago, RFC 3339>'" and trash_file each result. Only ever trash files whose title starts with "${key}__".
+3. If any of this fails, do not retry more than once and do not fail the run because of it; mention "feed write failed" in your notification if you send one.`;
+}
+
+// --- actions --------------------------------------------------------------------
+// The page's frame drops claude:// links, so in the installed app the button asks macOS to open it (`open <link>`),
+// which shows the run inside the Claude app. Only claude.ai run/routine links are ever opened this way.
+function appNote(a, text){
+  const row = a.closest(".ctarow, .pickbar, .links"); if (!row) return;
+  let n = row.querySelector(".appnote");
+  if (!n){ n = document.createElement("p"); n.className = "appnote sm"; n.style.cssText = "flex-basis:100%;margin:6px 0 0;color:var(--muted)"; row.appendChild(n); }
+  n.textContent = text;
+}
+const APP_LINK_RE = /^claude:\/\/claude\.ai\/code\/(session_[A-Za-z0-9]+|routines\/trig_[A-Za-z0-9]+)$/;
+document.addEventListener("click", ev => {
+  const t = ev.target.closest && ev.target.closest("[data-picker]");
+  if (t){ ev.stopImmediatePropagation(); const id = t.dataset.picker; pickerOpen.has(id) ? pickerOpen.delete(id) : pickerOpen.add(id); render(); return; }
+  const a = ev.target.closest && ev.target.closest("[data-copy]");
+  if (a){ // copy the picks first; the open-in-app handler below (or the plain link) then opens the run
+    const msg = a.dataset.copy, box = document.getElementById("picktext-" + a.dataset.file);
+    try { navigator.clipboard.writeText(msg).catch(() => {}); } catch {}
+    if (box){ box.focus(); box.select(); try { document.execCommand("copy"); } catch {} }
+  }
+}, true);
+document.addEventListener("change", ev => {
+  const c = ev.target.closest && ev.target.closest("input[data-pick]");
+  if (!c) return;
+  const id = c.dataset.file, set = picksFor(id), n = Number(c.dataset.pick);
+  c.checked ? set.add(n) : set.delete(n); savePicks(id, set); render();
+});
+document.addEventListener("click", async ev => {
+  const a = ev.target.closest && ev.target.closest("button[data-app]");
+  if (!a) return;
+  ev.preventDefault(); ev.stopImmediatePropagation();
+  if (!desk || !desk.childProcess || !APP_LINK_RE.test(a.dataset.app)){ appNote(a, "Couldn't open this in the Claude app here."); return; }
+  let step = "checking permission";
+  try {
+    let st = await desk.permissions.state("full-access");
+    step = "permission " + st;
+    if (st === "prompt"){ st = (await desk.permissions.request(["full-access"]))["full-access"]; step = "asked, now " + st; }
+    if (st !== "granted") throw new Error(step);
+    step = "running open";
+    const r = await desk.childProcess.exec("/usr/bin/open " + JSON.stringify(a.dataset.app), {timeout: 10000});
+    if (r.code !== 0) throw new Error("open exited " + r.code + " " + String(r.stderr || "").slice(0, 80));
+    appNote(a, "Opened in the Claude app.");
+  } catch (err) {
+    appNote(a, "Couldn't open it in the Claude app (" + String(err && err.message || err).slice(0, 120) + "). Nothing was opened in a browser.");
+  }
+}, true);
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-act]");
+  if (b){
+    const act = b.dataset.act, key = b.dataset.key;
+    if (act === "install"){ // must be called straight from the click
+      if (!desk) return;
+      desk.install.request().then(r => {
+        if (r === "installed"){ installState = "installed"; render(); }
+        else { const m = $("installmsg"); if (m) m.textContent = r === "cancelled" ? "Not installed." : "Couldn't install here."; }
+      }).catch(() => { const m = $("installmsg"); if (m) m.textContent = "Couldn't install here."; });
+      return;
+    }
+    if (act === "setup") return createFolder(b);
+    if (act === "hidesetup"){ lsSet("setupHidden", "1"); render(); return; }
+    if (act === "showsetup"){ lsSet("setupHidden", null); manageOpen = false; render(); $("setup").scrollIntoView({behavior:"smooth", block:"start"}); return; }
+    if (act === "recheck"){ problem = null; $("notice").innerHTML = ""; b.disabled = true; b.textContent = "Checking…"; if (mcp) boot2(); else location.reload(); return; }
+    if (act === "allowdrive"){
+      const perms = window.claude && window.claude.use ? await window.claude.use("permissions").catch(() => null) : null;
+      if (perms){
+        const st = await perms.state("mcp:" + DRIVE).catch(() => "");
+        if (st === "denied") await perms.manage().catch(() => {}); else await perms.request(["mcp:" + DRIVE]).catch(() => {});
+      }
+      problem = null; $("notice").innerHTML = ""; boot2(); return;
+    }
+    if (act === "copyblock"){
+      const r = routines.find(x => x.key === key); if (!r) return;
+      let ok = false;
+      try { await navigator.clipboard.writeText(feedBlock(key)); ok = true; } catch {}
+      if (ok){ copiedKey = key; render(); }
+      else { formState = {block:feedBlock(key), name:r.name, url:r.url}; render(); $("manage").scrollIntoView({behavior:"smooth", block:"start"}); }
+      return;
+    }
+    if (act === "add"){ manageOpen = true; formState = {editing:null}; render(); $("manage").scrollIntoView({behavior:"smooth", block:"start"}); return; }
+    if (act === "edit"){ formState = {editing:key}; render(); return; }
+    if (act === "block"){ const r = routines.find(x => x.key === key); formState = {block:feedBlock(key), name:r.name, url:r.url}; render(); return; }
+    if (act === "closeform"){ formState = null; render(); return; }
+    if (act === "closemanage"){ manageOpen = false; render(); return; }
+    if (act === "remove") return removeRoutine(b, key);
+    if (act === "copy"){
+      const t = $("blocktext");
+      try { await navigator.clipboard.writeText(t.value); $("copied").textContent = "Copied"; }
+      catch { t.focus(); t.select(); $("copied").textContent = "Press Cmd+C (or Ctrl+C) to copy"; }
+      return;
+    }
+  }
+  if (ev.target.closest("a,[data-stop]")) return;
+  const c = ev.target.closest(".card"); if (!c || !c.dataset.key) return;
+  const k = c.dataset.key; open.has(k) ? open.delete(k) : (open.add(k), loadHistory(k));
+  render();
+});
+$("feed").addEventListener("keydown", ev => {
+  if ((ev.key === "Enter" || ev.key === " ") && ev.target.classList.contains("card")){ ev.preventDefault(); ev.target.click(); }
+});
+$("managebtn").addEventListener("click", () => { manageOpen = !manageOpen; formState = null; render(); if (manageOpen) $("manage").scrollIntoView({behavior:"smooth", block:"start"}); });
+
+async function createFolder(btn){
+  btn.disabled = true; btn.textContent = "Creating…";
+  const err = $("setuperr");
+  try {
+    const res = await mcp.callTool(DRIVE, "create_file", {title:FOLDER_NAME, contentMimeType:"application/vnd.google-apps.folder"});
+    const p = res.payload || {};
+    if (!p.id) throw {code:"tool_error", message:"no folder id returned"};
+    folderId = p.id; folderState = "ready"; files = []; configFiles = []; routines = []; lastFetch = Date.now();
+    manageOpen = true; formState = {editing:null};
+    startWatch(); render();
+  } catch (e){
+    btn.disabled = false; btn.textContent = "Create my folder";
+    err.hidden = false; err.textContent = writeErrorText(e, "create the folder");
+  }
+}
+
+function parseTimes(s){
+  const out = [];
+  for (const part of String(s).split(/[,\s]+/).filter(Boolean)){
+    const m = /^(\d{1,2}):(\d{2})$/.exec(part); if (!m) return null;
+    const h = +m[1], mi = +m[2]; if (h > 23 || mi > 59) return null; out.push([h, mi]);
+  }
+  return out.length ? out : null;
+}
+
+async function saveRoutine(ev){
+  ev.preventDefault();
+  const fail = msg => { const e = $("formerr"); e.textContent = msg; e.hidden = false; };
+  const name = $("f-name").value.trim();
+  const days = [...document.querySelectorAll(".f-day:checked")].map(i => +i.value);
+  const times = parseTimes($("f-times").value);
+  const tz = $("f-tz").value.trim();
+  const url = $("f-url").value.trim();
+  const ctal = $("f-ctal").value.trim(), ctau = $("f-ctau").value.trim();
+  if (!name) return fail("Enter a name for the routine.");
+  if (!days.length) return fail("Pick at least one day.");
+  if (!times) return fail("Enter times like 08:00 or 08:00, 19:30.");
+  if (!validTz(tz)) return fail("Enter a time zone like America/New_York or Europe/Madrid.");
+  if (url && !safeUrl(url)) return fail("The routine link should start with https://");
+  if ((ctal && !ctau) || (!ctal && ctau)) return fail("Fill in both the button label and its link, or leave both empty.");
+  if (ctau && !safeUrl(ctau)) return fail("The button link should start with https://");
+  const editing = formState.editing;
+  let key = editing || slug(name) || "routine";
+  if (!editing){ let k = key, n = 2; while (routines.some(r => r.key === k)) k = `${key}-${n++}`; key = k; }
+  const cfg = {key, name, icon:$("f-icon").value, tint: editing ? routines.find(r=>r.key===editing).tint : TINTS[routines.length % TINTS.length],
+    tz, days:days.sort(), times, routine_url:url || null, cta: ctal ? {label:ctal, url:ctau, hint:""} : null};
+  if (editing){ const old = routines.find(r => r.key === editing); if (old && old.cta && ctal === old.cta.label && ctau === old.cta.url) cfg.cta.hint = old.cta.hint; }
+  const btn = $("savebtn"); btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    const stamp = new Date().toISOString().replace(/[:.]/g,"-");
+    const res = await mcp.callTool(DRIVE, "create_file", {title:`config__${key}__${stamp}.json`, parentId:folderId, contentMimeType:"application/json", disableConversionToGoogleType:true, textContent:JSON.stringify(cfg)});
+    const p = res.payload || {};
+    const olds = configFiles.filter(f => configKeyOf(f.title) === key);
+    if (p.id){ configFiles.unshift({id:p.id, title:p.title || `config__${key}__${stamp}.json`, createdTime:p.createdTime || new Date().toISOString()}); configs.set(p.id, cleanConfig(cfg)); }
+    rebuildRoutines();
+    for (const o of olds) mcp.callTool(DRIVE, "trash_file", {fileId:o.id}).then(() => { configFiles = configFiles.filter(f => f.id !== o.id); }).catch(() => {});
+    formState = editing ? null : {block:feedBlock(key), name, url:url || null};
+    render(); refresh();
+  } catch (e){
+    btn.disabled = false; btn.textContent = editing ? "Save changes" : "Add routine";
+    fail(writeErrorText(e, "save the routine"));
+  }
+}
+
+async function removeRoutine(btn, key){
+  if (btn.dataset.confirm !== "1"){ btn.dataset.confirm = "1"; btn.textContent = "Click again to remove"; return; }
+  btn.disabled = true; btn.textContent = "Removing…";
+  try {
+    for (const f of configFiles.filter(f => configKeyOf(f.title) === key)) await mcp.callTool(DRIVE, "trash_file", {fileId:f.id});
+    configFiles = configFiles.filter(f => configKeyOf(f.title) !== key);
+    rebuildRoutines(); render(); refresh();
+  } catch (e){
+    const m = $("manageerr"); m.hidden = false; m.textContent = writeErrorText(e, "remove it");
+    btn.disabled = false; btn.textContent = "Remove";
+  }
+}
+
+function writeErrorText(e, what){
+  const code = e && e.code;
+  if (code === "approval_required" || code === "not_in_manifest" || code === "consent_required") return `This page needs your OK to ${what} in Google Drive. Try again and choose Allow.`;
+  if (code === "needs_reauth") return "Your Google Drive connection expired. Reconnect it in claude.ai Settings → Connectors.";
+  if (code === "server_not_connected") return "Google Drive isn't connected. Add it in claude.ai Settings → Connectors.";
+  if (code === "server_unavailable" || code === "upstream_error") return `Google Drive didn't answer, so it's unclear whether it worked. Reload the page to check before trying again.`;
+  return `Couldn't ${what} (${code || "unknown error"}). Try again in a moment.`;
+}
+
+// --- connector errors (reads) -----------------------------------------------------
+function showProblem(err){
+  problem = err;
+  const code = err && err.code;
+  let html;
+  if (code === "server_not_connected" || code === "server_not_found") html = `Google Drive isn't connected. Add it in claude.ai Settings → Connectors, then reload this page.`;
+  else if (code === "needs_reauth") html = `Your Google Drive connection expired. Reconnect it in claude.ai Settings → Connectors, then reload.`;
+  else if (code === "selection_required") html = `You have more than one Google Drive connection. Choose one in the prompt claude.ai shows, then reload.`;
+  else if (code === "approval_required" || code === "not_in_manifest" || code === "consent_required") html = `This page needs your OK to read your Google Drive. <button class="btn" type="button" id="allow">Allow Google Drive</button>`;
+  else if (code === "blocked_by_policy") html = `Your organization's settings block Google Drive here.`;
+  else if (code === "server_unavailable" || code === "rate_limited") html = `Google Drive isn't answering right now. This refreshes on its own.`;
+  else html = `Couldn't read your feed (${esc(code || "unknown error")}). Try reloading the page.`;
+  $("notice").innerHTML = `<div class="note err"><p>${html}</p></div>`;
+  const b = $("allow"); if (b) b.onclick = async () => {
+    const perms = window.claude && window.claude.use ? await window.claude.use("permissions").catch(() => null) : null;
+    if (perms) await perms.request(["mcp:" + DRIVE]).catch(() => {});
+    $("notice").innerHTML = ""; problem = null; boot2();
+  };
+  render();
+}
+function clearProblem(){ if (problem){ problem = null; $("notice").innerHTML = ""; } }
+
+// --- data loading ---------------------------------------------------------------
+async function findFolder(){
+  const res = await mcp.callTool(DRIVE, "search_files", {query:`title = '${FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false and owner = 'me'`, excludeContentSnippets:true, pageSize:10}, {cache:false});
+  const list = (res.payload && Array.isArray(res.payload.files)) ? res.payload.files : [];
+  list.sort((a,b) => Date.parse(a.createdTime) - Date.parse(b.createdTime)); // oldest = the original
+  return list[0] ? list[0].id : null;
+}
+const listInput = () => ({query:`parentId = '${folderId}' and trashed = false`, orderBy:"modifiedTime desc", pageSize:100, excludeContentSnippets:true});
+
+function onList(result){
+  const p = result && result.payload;
+  const list = (p && Array.isArray(p.files)) ? p.files : [];
+  const byNew = (a,b) => Date.parse(b.createdTime) - Date.parse(a.createdTime);
+  configFiles = list.filter(f => configKeyOf(f.title)).sort(byNew);
+  files = list.filter(f => keyOf(f.title)).sort(byNew);
+  lastFetch = (result.cache && result.cache.storedAt) || Date.now();
+  clearProblem();
+  for (const f of configFiles) if (!configs.has(f.id)) readConfig(f);
+  rebuildRoutines();
+  for (const r of routines){ const f = latestFor(r.key); if (f) readEntry(f); }
+  render();
+}
+function rebuildRoutines(){
+  const seen = new Set(), out = [];
+  for (const f of configFiles){
+    const k = configKeyOf(f.title); if (seen.has(k)) continue;
+    const c = configs.get(f.id); if (!c || c.error) continue;
+    seen.add(k); out.push(c);
+  }
+  routines = out;
+}
+async function readConfig(f){
+  configs.set(f.id, null);
+  try {
+    const res = await mcp.callTool(DRIVE, "read_file_content", {fileId:f.id}, {cache:{staleTime:6048e5, gcTime:6048e5}});
+    const p = res.payload;
+    configs.set(f.id, cleanConfig(parseJsonText(p && typeof p === "object" ? p.fileContent : p)) || {error:"unreadable"});
+  } catch { configs.delete(f.id); }
+  rebuildRoutines();
+  for (const r of routines){ const lf = latestFor(r.key); if (lf) readEntry(lf); }
+  render();
+}
+async function readEntry(f){
+  if (entries.has(f.id)) return;
+  entries.set(f.id, null);
+  try {
+    const res = await mcp.callTool(DRIVE, "read_file_content", {fileId:f.id}, {cache:{staleTime:6048e5, gcTime:6048e5}});
+    const p = res.payload;
+    entries.set(f.id, parseJsonText(p && typeof p === "object" ? p.fileContent : p) || {error:"unreadable"});
+  } catch (err){
+    entries.delete(f.id);
+    if (err && ["needs_reauth","server_not_connected","approval_required","not_in_manifest"].includes(err.code)) showProblem(err);
+  }
+  render();
+}
+function loadHistory(key){ files.filter(g => keyOf(g.title) === key).slice(0,7).forEach(readEntry); }
+
+let unwatch = null;
+function startWatch(){
+  if (unwatch || !folderId) return;
+  unwatch = mcp.watchTool(DRIVE, "search_files", listInput(), ev => {
+    if (ev.type === "data") onList(ev.result);
+    else {
+      const c = ev.error && ev.error.code;
+      if (["needs_reauth","server_not_connected","blocked_by_policy","approval_required","not_in_manifest","consent_required"].includes(c)){ files = []; entries.clear(); }
+      showProblem(ev.error);
+    }
+  }, {cache:{staleTime:6e4, gcTime:36e5}, refetchInterval:3e5});
+}
+async function refresh(){
+  if (!folderId) return;
+  try { onList(await mcp.callTool(DRIVE, "search_files", listInput(), {cache:{refresh:true, staleTime:0, gcTime:36e5}})); } catch {}
+}
+
+// Ask for Google Drive with a button (a click shows the consent dialog in this window),
+// instead of letting the first call wait on a prompt that may be hidden (e.g. in the desktop app).
+async function driveGate(){
+  stage = "checking Drive permission"; footer();
+  const perms = window.claude && window.claude.use ? await withTimeout(window.claude.use("permissions").catch(() => null), 5000, null) : null;
+  const st = perms ? await withTimeout(perms.state("mcp:" + DRIVE).catch(() => "unavailable"), 5000, "timeout") : "no permissions api";
+  stage = "Drive permission: " + st; footer();
+  if (st === "prompt" || st === "denied" || st === "timeout"){ askDrive(perms, st === "timeout" ? "prompt" : st); return; }
+  boot2();
+}
+function askDrive(perms, st){
+  problem = {code:"consent_required"};
+  $("notice").innerHTML = `<div class="note err"><p>This page needs your OK to read your Google Drive. <button class="btn primary" type="button" id="allow">Allow Google Drive</button></p></div>`;
+  $("allow").onclick = async () => {
+    let now = st;
+    if (perms){
+      if (st === "denied") await perms.manage().catch(() => {});
+      else await perms.request(["mcp:" + DRIVE]).catch(() => {});
+      now = await perms.state("mcp:" + DRIVE).catch(() => "unavailable");
+    }
+    if (now === "denied"){ askDrive(perms, "denied"); return; }
+    $("notice").innerHTML = ""; problem = null; boot2();
+  };
+  render();
+}
+let watchdog = null, bootRun = 0;
+async function boot2(){
+  const run = ++bootRun; // a newer boot (after Allow) wins over a call that was stuck
+  clearTimeout(watchdog);
+  folderState = "loading";
+  watchdog = setTimeout(async () => { // still nothing after 20 s: offer the Allow button instead of spinning
+    if (run !== bootRun || folderState !== "loading") return;
+    const perms = window.claude && window.claude.use ? await window.claude.use("permissions").catch(() => null) : null;
+    askDrive(perms, "prompt");
+  }, 20000);
+  try {
+    stage = "finding your Routine feed folder"; footer();
+    const id = await findFolder();
+    if (run !== bootRun) return;
+    folderId = id;
+    folderState = folderId ? "ready" : "missing";
+    clearTimeout(watchdog);
+    if (folderId){ stage = "reading results"; footer(); await refresh(); startWatch(); }
+    if (run !== bootRun) return;
+    clearProblem(); render();
+  } catch (err){ if (run !== bootRun) return; clearTimeout(watchdog); folderState = "error"; showProblem(err); }
+}
+
+(async function boot(){
+  render();
+  stage = "connecting"; footer();
+  mcp = window.claude && window.claude.use ? await withTimeout(window.claude.use("mcp").catch(() => null), 12000, null) : null;
+  if (!mcp){
+    $("notice").innerHTML = `<div class="note err"><p>Open this page on claude.ai to see your routines. It reads your Google Drive through your Claude connectors, which only work there.</p></div>`;
+    problem = {code:"no_mcp"}; render(); return;
+  }
+  await driveGate();
+  setInterval(render, 6e4);
+})();
+
+// --- desktop app: install button in the browser panel; icon, window size and Dock badge inside the app ---
+function appBadge(n){ if (desk && desk.app) desk.app.dock.setBadge(n ? String(n) : "").catch(() => {}); }
+function drawIcon(){
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = "#1b1e24"; g.beginPath(); g.roundRect(20, 20, 216, 216, 50); g.fill();
+  g.lineWidth = 26; g.lineCap = "round";
+  g.strokeStyle = "#2b2f37"; g.beginPath(); g.arc(128, 128, 64, 0, 2*Math.PI); g.stroke();
+  g.strokeStyle = "#4fcf93"; g.beginPath(); g.arc(128, 128, 64, -Math.PI/2, Math.PI); g.stroke();
+  g.fillStyle = "#4fcf93"; g.beginPath(); g.arc(128, 128, 16, 0, 2*Math.PI); g.fill();
+  return c.toDataURL("image/png");
+}
+(async function desktopSetup(){
+  desk = window.claude && window.claude.use ? await window.claude.use("desktop").catch(() => null) : null;
+  if (!desk) return;
+  if (desk.app){ // running as the installed app
+    installState = "app";
+    desk.app.dock.setIcon(drawIcon()).catch(() => {});
+    render();
+    return;
+  }
+  const state = await desk.install.state().catch(() => "unavailable");
+  installState = state; render();
+  if (state !== "available") return;
+  const b = $("installbtn"); b.hidden = false;
+  b.onclick = () => {
+    desk.install.request().then(r => { if (r === "installed") b.hidden = true; }).catch(() => {});
+  };
+})();
+</script>

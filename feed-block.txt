@@ -1,0 +1,15 @@
+FINAL STEP — WRITE TO THE ROUTINE FEED (always do this, last, even if an earlier step said to stop, stop silently, or the run failed or found nothing)
+The user has a feed page that shows what each routine did today. It reads small result files from one Google Drive folder.
+1. With the Google Drive connector, call create_file with:
+   - parentId: "{{FOLDER_ID}}" (the "Routine feed" folder)
+   - title: "{{KEY}}__<current UTC time as YYYY-MM-DDTHH-MM-SSZ>.json"
+   - contentMimeType: "application/json", disableConversionToGoogleType: true
+   - textContent: ONE JSON object, nothing else:
+     {"routine":"{{KEY}}","status":"worked" | "nothing_new" | "failed","finished_at":"<ISO 8601 UTC>","headline":"<the main output in one line, max 70 chars>","chips":["<up to 4 short facts, max 25 chars each>"],"details":"<plain text, max 400 chars: what was done, anything the user must do>","links":[{"label":"<short>","url":"<https link>"}]}
+   The headline is the most useful thing this run produced, e.g. "3 emails need a reply" or "Nothing new today" (status nothing_new).
+   status: "worked" = did its job and produced something; "nothing_new" = ran fine but there was nothing to do; "failed" = could not finish (say why in details).
+   If this run gives the user a numbered list to choose from, also add "items": [{"n":<number>,"company":"<name>","role":"<title>","location":"<place>","note":"<max 80 chars>","fit":"<max 140 chars>","url":"<https link>"}] (same numbers as in your message, max 40); the page shows them as a checklist.
+   Also add "run_url": this conversation's link, "https://claude.ai/code/session_<id>". To get <id>, run with Bash: printenv | grep -oE '(cse|session)_[A-Za-z0-9]{20,}' | head -1 — and if it starts with "cse_", replace that with "session_". If nothing is found, leave run_url out. Never write any other environment value anywhere.
+   Privacy: names of companies, titles, dates and counts are fine. Never include email bodies, email addresses, phone numbers, or personal details about other people. Links only if they start with https://.
+2. Then call search_files with query "parentId = '{{FOLDER_ID}}' and title contains '{{KEY}}__' and createdTime < '<UTC time 7 days ago, RFC 3339>'" and trash_file each result. Only ever trash files whose title starts with "{{KEY}}__".
+3. If any of this fails, do not retry more than once and do not fail the run because of it; mention "feed write failed" in your notification if you send one.

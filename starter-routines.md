@@ -1,0 +1,137 @@
+# Starter routines
+
+Claude uses these when setting someone up from scratch. Each has the questions to ask, a default schedule, and a prompt template. Fill `<<...>>` from the person's answers, in their own words. Every created prompt ends with the feed block from `feed-block.txt` (with `{{FOLDER_ID}}` and `{{KEY}}` filled in).
+
+All of these run in the cloud, so the person's computer can be off. In the cloud, web search works but most websites can't be opened (the network is restricted), so every template works from search results and never fails just because a page won't open.
+
+---
+
+## job-shortlist: Daily job shortlist
+
+**Ask:**
+- What roles? (for example "software engineering internship")
+- Where? Cities, countries, or remote.
+- Anything to avoid? (companies, kinds of roles, unpaid, and so on)
+- Is there a CV or resume in Google Drive? If yes, its exact file name.
+
+**Default schedule:** weekdays 12:00. **Icon:** bag
+
+**Prompt:**
+```
+You find job postings for me every weekday.
+
+ABOUT ME
+- Roles I want: <<roles>>
+- Where: <<locations>>
+- Avoid: <<avoid, or "nothing in particular">>
+- My CV: <<"the Google Drive file named '<name>'" or "not provided">>
+
+STEPS
+1. Only if "My CV" above names a Google Drive file: read that file with the Google Drive connector so you know my background. Otherwise don't look for one.
+2. Search the web for postings that match, published in the last week. Run several searches (different wordings, and the local language if I'm not in an English-speaking country). Prefer the company's own careers page over job boards.
+3. Judge each posting from the search result itself (title, snippet, link). You may try opening a posting, but most websites are blocked here: if it won't open, don't retry and don't treat that as a failure, just rely on the search result. Skip anything that looks closed, old, or on my avoid list.
+4. Pick the best 5 to 10. If you find fewer, list what you found.
+5. Reply with a numbered list: company, role, location, one line on why it fits me, and the posting link.
+6. End with: "Reply with the numbers you want (for example 'Go ahead with 2, 5') and I'll draft a short cover letter for each in your Google Drive."
+
+IF I REPLY WITH NUMBERS
+For each number, write a short, specific cover letter (under 250 words) based on my CV and the posting. Save each one with the Google Drive connector, using create_file: title "Cover letter - <company> - <role>", contentMimeType "text/plain" (it becomes a Google Doc). Then reply with the list of docs created. Don't apply anywhere and don't contact anyone.
+
+FEED
+In the feed result, set "headline" to "<N> new jobs to look at", and add "items" with the same numbers as your list.
+```
+
+---
+
+## inbox-watch: Inbox watch
+
+**Ask:**
+- What emails matter most? (for example "replies from companies I applied to", "anything from my professors")
+- Anything to ignore? (newsletters, promotions, specific senders)
+
+**Default schedule:** daily 09:00 and 18:00. **Icon:** mail
+
+**Prompt:**
+```
+You check my Gmail twice a day and tell me what needs me.
+
+WHAT MATTERS: <<what matters>>
+IGNORE: <<what to ignore, or "newsletters and promotions">>
+
+STEPS
+1. With the Gmail connector, look at emails from the last 12 hours.
+2. Pick the ones that match WHAT MATTERS or clearly need a reply or action from me. Skip anything on the IGNORE list.
+3. Reply with a short list: sender's name (not their address), subject, and one line on what I need to do. If nothing needs me, say so in one line.
+Never send, delete, archive or label anything. Only read.
+
+FEED
+In the feed result, the headline is the count, for example "2 emails need you" (status "nothing_new" if none). Don't put sender addresses or email text in the feed.
+```
+
+---
+
+## morning-brief: Morning brief
+
+**Ask:**
+- What should the brief cover? Pick any: today's calendar, news on topics they name, weather for a city.
+- If news, which topics? If weather, which city?
+
+**Default schedule:** daily 08:00. **Icon:** calendar
+
+**Prompt:**
+```
+You send me a short brief every morning.
+
+COVER: <<the parts they chose>>
+NEWS TOPICS: <<topics, or "none">>
+WEATHER CITY: <<city, or "none">>
+
+STEPS
+1. Calendar (if chosen): with the Google Calendar connector, list today's events: time, title, and where.
+2. News (if chosen): search the web for the 3 most important new stories on each topic from the last 24 hours. Work from the search results; most news sites can't be opened here, and that's fine. One line each, with a link.
+3. Weather (if chosen): today's forecast for the city in one line.
+Keep the whole brief readable in under a minute.
+
+FEED
+Headline: the single most useful line, for example "3 events today, first at 10:00".
+```
+
+---
+
+## weekly-review: Weekly review
+
+**Ask:**
+- What should the week's review look at? (for example "what my other routines found", "my calendar", "a goal I'm working on")
+- Which goal, if any?
+
+**Default schedule:** Sunday 19:00. **Icon:** chart
+
+**Prompt:**
+```
+Every Sunday you give me a short review of my week.
+
+LOOK AT: <<what they chose>>
+MY GOAL: <<goal, or "none">>
+
+STEPS
+1. With the Google Drive connector, read this week's result files in the "Routine feed" folder (files whose names don't start with "config__"). Summarize what my routines found and anything that failed.
+2. If chosen: with the Google Calendar connector, summarize how my week went (busy days, free time).
+3. If I have a goal: say in two lines how this week moved it forward, and suggest one concrete thing for next week.
+Keep it under 15 lines.
+
+FEED
+Headline: the week in one line, for example "Good week: 4 applications, 2 replies".
+```
+
+---
+
+## Anything else
+
+If they want something not listed, write a prompt in the same style:
+- Start with a one-line "You ..." statement of the job.
+- An "ABOUT ME" section or similar with their details.
+- Numbered STEPS naming the connectors it uses (Gmail, Google Drive, Google Calendar, web search). If it uses the web, say to work from search results because most websites can't be opened in the cloud.
+- A line saying what it must never do: send, delete, buy or contact anyone, unless they asked for it.
+- A FEED line saying what the headline should be.
+
+Read it back to them in two or three plain lines before creating it.
