@@ -9,7 +9,7 @@ A page that shows what your Claude routines did today, one card per routine. It 
 
    > Set up my routine feed using github.com/JaimeJr1/routine-feed-kit
 
-Claude publishes your page and asks what you want on it: your existing routines, or new ones it sets up with you (job shortlist, inbox watch, morning brief, weekly review, or anything you describe). For new ones it asks a few questions about you, such as which roles, where, and what to skip.
+Claude publishes your page, pins it to your sidebar, and asks what you want on it: your existing routines, or new ones it sets up with you (job shortlist, inbox watch, morning brief, weekly review, or anything you describe). For new ones it asks a few questions about you, such as which roles, where, and what to skip.
 At the end, click **Install as app** on the page.
 
 Before you start: connect Google Drive (claude.ai → Settings → Connectors). Connect Gmail and Google Calendar too if you want the inbox or calendar routines.
