@@ -209,7 +209,7 @@ function describeSchedule(r){
 // --- parsing --------------------------------------------------------------
 function parseJsonText(s){
   if (typeof s !== "string") return null;
-  for (const cand of [s, s.replace(/\\([\\`*_{}\[\]()#+\-.!|>~<])/g, "$1")]){
+  for (const cand of [s, s.replace(/\\([\\`*_{}\[\]()#+\-.!|>~<&$%',:;=?@^])/g, "$1")]){
     try { const o = JSON.parse(cand.trim()); if (o && typeof o === "object") return o; } catch {}
   }
   return null;
