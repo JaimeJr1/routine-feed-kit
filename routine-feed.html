@@ -291,6 +291,21 @@ main.in-detail #left,main.in-detail #right{display:none}
 #welcome .qline .by{font-size:12px;font-weight:600;color:var(--amber);margin-top:6px}
 .credit{font-size:11px;color:var(--faint);text-decoration:none;margin-left:10px}
 .sk-month{margin:8px 0 0;font:600 13px var(--body);opacity:.95}
+.witem{display:flex;flex-direction:column;gap:7px;padding-bottom:9px;border-bottom:1px solid rgba(255,255,255,.22)}
+.wtop{display:flex;align-items:flex-start;gap:6px}
+.wtop .waitrow,.wtop .waitpill{flex:1;min-width:0}
+.wx{flex:none;background:rgba(255,255,255,.2);border:0;color:#fff;width:24px;height:24px;border-radius:50%;font:600 11px/1 var(--body);cursor:pointer}
+.wacts{display:flex;gap:6px;flex-wrap:wrap;padding-left:35px}
+.fixbtn{font:600 12px var(--body);color:#b3170f;background:#fff;border:0;border-radius:999px;padding:6px 11px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.fixbtn:disabled{opacity:.6;cursor:default}
+.wacts.dark{padding:0 0 4px 0}
+.wacts.dark .fixbtn{color:var(--accent);background:var(--chip)}
+.job.withfix{flex-wrap:wrap}
+.job.withfix>a,.job.withfix>div:first-child{flex-basis:100%}
+.wnote{opacity:.95}
+.wfoot{display:flex;justify-content:space-between;gap:8px}
+.wfoot button{background:none;border:0;color:#fff;font:600 11.5px var(--body);text-decoration:underline;cursor:pointer;padding:0}
+.waitcard small{font-size:12px}
 </style>
 
 <main>
@@ -699,6 +714,76 @@ async function loadApps(force){
   } catch (e){ next = {error: String(e && e.message || e).slice(0, 120)}; }
   apps = next; render();
 }
+function csvGrid(text){
+  const rows = []; let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (quoted){ if (c === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else quoted = false; } else cell += c; }
+    else if (c === '"') quoted = true;
+    else if (c === ","){ row.push(cell); cell = ""; }
+    else if (c === "\n"){ row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  if (cell || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+const csvCell = v => /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+let logBusy = false, logNote = "";
+// match(rowObject) picks rows; change(rowObject) returns the fields to set. A dated backup is kept the first time each day.
+async function editLog(match, change, done){
+  if (logBusy || !APPLICATIONS_CSV || access !== "granted") return false;
+  logBusy = true; logNote = ""; render();
+  let ok = false;
+  try {
+    const text = await desk.fs.readFile(APPLICATIONS_CSV, "utf8");   // read fresh: routines also write this file
+    const bom = text.startsWith("﻿") ? "﻿" : "", eol = text.includes("\r\n") ? "\r\n" : "\n";
+    const grid = csvGrid(bom ? text.slice(1) : text), head = grid[0].map(h => h.trim());
+    let changed = 0;
+    for (let i = 1; i < grid.length; i++){
+      const obj = Object.fromEntries(head.map((h, j) => [h, (grid[i][j] || "").trim()]));
+      if (grid[i].length < 2 || !match(obj)) continue;
+      for (const [k, v] of Object.entries(change(obj))){ const j = head.indexOf(k); if (j >= 0){ grid[i][j] = v; changed++; } }
+    }
+    if (!changed) throw new Error("that row wasn't found; the log may have changed. Refresh and try again");
+    const backup = APPLICATIONS_CSV.replace(/\.csv$/, `.backup-${dayKey(Date.now())}-feed.csv`);
+    if (!(await desk.fs.exists(backup))) await desk.fs.copyFile(APPLICATIONS_CSV, backup);
+    await desk.fs.writeFile(APPLICATIONS_CSV, bom + grid.map(r => r.map(csvCell).join(",")).join(eol) + (text.endsWith("\n") ? eol : ""), "utf8");
+    ok = true; logNote = done || "Saved to your log.";
+  } catch (e){ logNote = "Not saved: " + String(e && e.message || e).replace(/^\w+: /, "").slice(0, 140); }
+  logBusy = false;
+  await loadApps(true); render();
+  return ok;
+}
+const noteOf = x => { const n = (x.needs_from_you || "").trim(); return n && n.toLowerCase() !== "none" ? n : ""; };
+const addNote = (x, what) => [x.notes, `${what} (marked in Routine Feed ${dayKey(Date.now())})`].filter(Boolean).join(" | ");
+function fixOA(company, kind, how){ // how: "done" | "missed"
+  const what = kind === "interview" ? (how === "done" ? "Interview done" : "Interview missed") : (how === "done" ? "OA taken" : "OA missed");
+  return editLog(x => x.company === company && bucketOf(x) === kind && !!noteOf(x),
+    x => ({needs_from_you: "None", notes: addNote(x, what)}), `${company}: ${what}.`);
+}
+function fixForm(company, url, how){ // how: "submitted" | "skipped"
+  return editLog(x => x.company === company && (x.job_url === url || x.application_url === url) && bucketOf(x) === "ready",
+    x => how === "submitted"
+      ? {status: "submitted", applied_date: x.applied_date || dayKey(Date.now()), needs_from_you: "None", notes: addNote(x, "Submitted")}
+      : {status: "skipped: chose not to submit (Routine Feed)", needs_from_you: "None", notes: addNote(x, "Skipped")},
+    `${company}: ${how}.`);
+}
+function fixNote(company){
+  return editLog(x => x.company === company && bucketOf(x) === "waiting" && !!noteOf(x) && !/submit/i.test(noteOf(x)),
+    x => ({needs_from_you: "None", notes: addNote(x, "Done")}), `${company}: done.`);
+}
+function inviteSearch(company, kind){
+  const words = kind === "interview" ? "interview" : "(hackerrank OR codesignal OR assessment OR test)";
+  return "https://mail.google.com/mail/u/0/#search/" + encodeURIComponent(`"${company}" ${words} newer_than:60d`);
+}
+// dismissed items: hidden from Waiting on you only; the log is not touched. A new due date brings an item back.
+function dismissed(){ try { const a = JSON.parse(lsGet("dismissed") || "[]"); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); } }
+let lastDismissed = null, undoTimer = null;
+function dismiss(id){
+  const d = dismissed(); d.add(id); lsSet("dismissed", JSON.stringify([...d].slice(-200)));
+  lastDismissed = id; clearTimeout(undoTimer); undoTimer = setTimeout(() => { lastDismissed = null; render(); }, 6000); render();
+}
+function undismiss(id){ const d = dismissed(); if (id) d.delete(id); else d.clear(); lsSet("dismissed", d.size ? JSON.stringify([...d]) : null); lastDismissed = null; render(); }
 const countOf = (rows, key) => rows.filter(x => x.bucket === key).length;
 function renderApps(){
   const box = $("apps"), show = !!APPLICATIONS_CSV && canChat() && !!apps;
@@ -743,8 +828,11 @@ function statsHtml(){ // the companies behind one line of the Applications list
       const note = (x.bucket === "interview" || x.bucket === "oa" || x.bucket === "ready") && x.needs_from_you && x.needs_from_you.toLowerCase() !== "none" ? x.needs_from_you : "";
       const state = (BUCKETS.find(b => b[0] === x.bucket) || [])[1];
       const body = `<span class="txt"><span class="pt">${esc(only ? x.role || x.company : x.company)}</span><span class="pm">${esc([only ? state : x.role, x.applied_date || x.date].filter(Boolean).join(" · "))}</span>${note ? `<span class="pf" title="${esc(note)}">${esc(note)}</span>` : ""}</span>`;
-      return `<div class="job">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${body}<em class="chev" aria-hidden="true">›</em></a>` : `<div>${body}</div>`}</div>`;
-    }).join("") || `<p class="sm" style="padding:12px 0">None yet.</p>`}${shown.length < items.length ? `<button type="button" class="showall" data-act="statsall">Show all ${items.length}</button>` : ""}</div>`;
+      const formUrl = safeUrl(x.application_url) || url;
+      const fix = !only && f === "ready" && formUrl ? `<div class="wacts dark"><a class="fixbtn" href="${esc(formUrl)}" target="_blank" rel="noopener">Open form</a><button type="button" class="fixbtn" data-act="fixform" data-key="${esc(x.company)}" data-url="${esc(x.job_url || x.application_url)}" data-how="submitted" ${logBusy ? "disabled" : ""}>Submitted ✓</button><button type="button" class="fixbtn" data-act="fixform" data-key="${esc(x.company)}" data-url="${esc(x.job_url || x.application_url)}" data-how="skipped" ${logBusy ? "disabled" : ""}>Skip</button></div>` : "";
+      return `<div class="job${fix ? " withfix" : ""}">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${body}<em class="chev" aria-hidden="true">›</em></a>` : `<div>${body}</div>`}${fix}</div>`;
+    }).join("") || `<p class="sm" style="padding:12px 0">None yet.</p>`}
+    ${f === "ready" && logNote ? `<p class="sm">${esc(logNote)}</p>` : ""}${shown.length < items.length ? `<button type="button" class="showall" data-act="statsall">Show all ${items.length}</button>` : ""}</div>`;
 }
 
 // --- welcome, quote, streak, companies --------------------------------------
@@ -789,19 +877,23 @@ function renderStreak(){
 function deadlineIn(note){ const m = /(?:by|before|due)\s+(\d{4}-\d{2}-\d{2})/i.exec(note || ""); return m ? m[1] : null; }
 function waitingItems(){
   if (!apps || !apps.rows) return null;
-  const today = dayKey(Date.now()), tests = {}, other = [];
+  const today = dayKey(Date.now()), groups = {}, other = [];
   for (const x of apps.rows){
-    const note = (x.needs_from_you || "").trim();
-    if (x.bucket === "interview" || x.bucket === "oa"){
-      const due = deadlineIn(note), key = x.bucket + "|" + x.company + (due && due < today ? "|passed" : "");
-      const t = tests[key] ||= {company: x.company, kind: x.bucket, count: 0, due: null, passed: !!(due && due < today)};
+    const note = noteOf(x);
+    if ((x.bucket === "interview" || x.bucket === "oa") && note){
+      const due = deadlineIn(note), key = x.bucket + "|" + x.company;
+      const t = groups[key] ||= {id: "", company: x.company, kind: x.bucket, count: 0, due: null};
       t.count++; if (due && (!t.due || due < t.due)) t.due = due;
-    } else if (x.bucket === "waiting" && note && note.toLowerCase() !== "none" && !/submit/i.test(note)){
-      other.push({company: x.company, note}); // "press Submit" notes on rows already submitted are out of date
+    } else if (x.bucket === "waiting" && note && !/submit/i.test(note)){
+      other.push({id: "note|" + x.company + "|" + note.slice(0, 40), company: x.company, kind: "note", note});
     }
   }
-  const list = Object.values(tests).sort((a,b) => (a.passed - b.passed) || String(a.due || "9999").localeCompare(String(b.due || "9999")));
-  return {tests: list, other, ready: countOf(apps.rows, "ready")};
+  const tests = Object.values(groups).map(t => ({...t, id: `${t.kind}|${t.company}|${t.due || ""}`, passed: !!(t.due && t.due < today)}))
+    .sort((a,b) => (a.passed - b.passed) || String(a.due || "9999").localeCompare(String(b.due || "9999")));
+  const hide = dismissed(), all = [...tests, ...other.slice(0, 5)], ready = countOf(apps.rows, "ready");
+  const readyId = "ready|" + ready;
+  return {items: all.filter(i => !hide.has(i.id)), ready: hide.has(readyId) ? 0 : ready, readyId,
+    hidden: all.filter(i => hide.has(i.id)).length + (ready && hide.has(readyId) ? 1 : 0)};
 }
 function dueText(due){
   const days = Math.round((new Date(due + "T12:00") - new Date(dayKey(Date.now()) + "T12:00")) / 864e5);
@@ -810,13 +902,23 @@ function dueText(due){
 }
 function renderWaiting(){
   const w = waitingItems();
-  if (!w || !(w.tests.length || w.other.length || w.ready)){ setHtml($("waiting"), ""); return; }
-  const line = (company, sub, key) => `<button type="button" class="waitrow" data-act="company" data-key="${esc(company)}">${logoHtml(company)}<span><b>${esc(company)}</b><small>${esc(sub)}</small></span></button>`;
+  if (!w || !(w.items.length || w.ready || w.hidden || lastDismissed)){ setHtml($("waiting"), ""); return; }
+  const k = s => esc(s), busy = logBusy ? "disabled" : "";
+  const item = i => {
+    const label = i.kind === "interview" ? "interview" : "test", n = i.count;
+    const sub = i.kind === "note" ? i.note.slice(0, 90) : `${n} ${label}${n === 1 ? "" : "s"}${i.due ? " · " + dueText(i.due) : ""}`;
+    let acts;
+    if (i.kind === "note") acts = `<button type="button" class="fixbtn" data-act="fixnote" data-key="${k(i.company)}" ${busy}>Done ✓</button>`;
+    else if (i.passed) acts = `<button type="button" class="fixbtn" data-act="fixoa" data-key="${k(i.company)}" data-kind="${i.kind}" data-how="done" ${busy}>I took it</button><button type="button" class="fixbtn" data-act="fixoa" data-key="${k(i.company)}" data-kind="${i.kind}" data-how="missed" ${busy}>I missed it</button>`;
+    else acts = `<a class="fixbtn" href="${esc(inviteSearch(i.company, i.kind))}" target="_blank" rel="noopener">Open invite email</a><button type="button" class="fixbtn" data-act="fixoa" data-key="${k(i.company)}" data-kind="${i.kind}" data-how="done" ${busy}>Done ✓</button>`;
+    return `<div class="witem"><div class="wtop"><button type="button" class="waitrow" data-act="company" data-key="${k(i.company)}">${logoHtml(i.company)}<span><b>${esc(i.company)}</b><small>${esc(sub)}</small></span></button><button type="button" class="wx" data-act="dismiss" data-key="${k(i.id)}" aria-label="Dismiss ${esc(i.company)}">✕</button></div><div class="wacts">${acts}</div></div>`;
+  };
   setHtml($("waiting"), `<div class="waitcard"><p>Waiting on you</p>
-    ${w.tests.filter(t => !t.passed).map(t => line(t.company, `${t.count} ${t.kind === "interview" ? "interview" : "test"}${t.count === 1 ? "" : "s"}${t.due ? " · " + dueText(t.due) : ""}`)).join("")}
-    ${w.other.slice(0,3).map(o => line(o.company, o.note.slice(0,70))).join("")}
-    ${w.ready ? `<button type="button" class="waitpill" data-act="stats" data-key="ready">${w.ready} filled forms to check or submit ›</button>` : ""}
-    ${w.tests.filter(t => t.passed).map(t => line(t.company, `${dueText(t.due)} · update your log`)).join("")}
+    ${w.items.map(item).join("")}
+    ${w.ready ? `<div class="wtop"><button type="button" class="waitpill" data-act="stats" data-key="ready">${w.ready} filled forms to check or submit · Review ›</button><button type="button" class="wx" data-act="dismiss" data-key="${k(w.readyId)}" aria-label="Dismiss filled forms">✕</button></div>` : ""}
+    ${!w.items.length && !w.ready ? `<small>All clear.</small>` : ""}
+    ${logNote ? `<small class="wnote">${esc(logNote)}</small>` : ""}
+    <div class="wfoot">${lastDismissed ? `<button type="button" data-act="undismiss" data-key="${k(lastDismissed)}">Undo dismiss</button>` : "<span></span>"}${w.hidden ? `<button type="button" data-act="undismiss">Show dismissed (${w.hidden})</button>` : ""}</div>
   </div>`);
 }
 function domainOf(company){
@@ -1308,6 +1410,11 @@ document.addEventListener("click", async ev => {
     if (act === "back") return closeRoutine();
     if (act === "stats"){ listScroll = window.scrollY; navigate("push", () => { current = null; statsView = {filter: key || null, all: false}; render(); window.scrollTo(0, 0); }); return; }
     if (act === "company"){ listScroll = window.scrollY; navigate("push", () => { current = null; statsView = {company: key, all: false}; render(); window.scrollTo(0, 0); }); return; }
+    if (act === "fixoa") return fixOA(key, b.dataset.kind, b.dataset.how);
+    if (act === "fixform") return fixForm(key, b.dataset.url, b.dataset.how);
+    if (act === "fixnote") return fixNote(key);
+    if (act === "dismiss") return dismiss(key);
+    if (act === "undismiss") return undismiss(key);
     if (act === "month"){ showMonth = !showMonth; render(); return; }
     if (act === "editname") return startEditing("name");
     if (act === "editdream") return startEditing("dream");
