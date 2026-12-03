@@ -216,6 +216,12 @@ html[data-nav="pop"]::view-transition-new(root){animation-name:from-left;z-index
 @keyframes to-right{to{transform:translateX(100%)}}
 @keyframes from-left{from{transform:translateX(-26%);filter:brightness(.7)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#apps{display:flex;flex-direction:column;gap:10px}
+#apps p{margin:0}
+#apps .label{margin:4px 0 -4px}
+.overview{background:var(--card);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.overview b{font:700 24px/1 var(--display);letter-spacing:-.02em}
+.caution{padding:0 16px}
 </style>
 
 <main>
@@ -623,11 +629,7 @@ function renderApps(){
   box.hidden = !show;
   if (!show){ setHtml(box, ""); return; }
   if (apps.error){ setHtml(box, `<p class="label">Applications</p><div class="note"><p>Couldn't read your application log (${esc(apps.error)}).</p></div>`); return; }
-  setHtml(box, `<div class="sechead"><p class="label">Applications</p><button type="button" class="textbtn" data-act="stats">See stats</button></div>
-    <div class="group">${BUCKETS.map(([key, name, color]) => `<button type="button" class="row stat" data-act="stats" data-key="${key}"><i class="swatch" style="background:${color}"></i><span class="txt">${name}</span><span class="count">${countOf(apps.rows, key)}</span><em class="chev" aria-hidden="true">›</em></button>`).join("")}</div>`);
-}
-function statsHtml(){
-  const rows = apps.rows, sent = rows.filter(x => x.bucket !== "ready"), total = sent.length;
+  const sent = apps.rows.filter(x => x.bucket !== "ready"), total = sent.length;
   const waiting = countOf(sent, "waiting"), rejected = countOf(sent, "rejected"), positive = sent.filter(x => x.bucket === "positive");
   const oa = positive.filter(x => /assessment/i.test(x.status)).length, interviews = positive.length - oa;
   const pct = n => total ? (n / total * 100).toFixed(1) : 0;
@@ -638,29 +640,33 @@ function statsHtml(){
   const byCompany = {}; positive.forEach(x => byCompany[x.company] = (byCompany[x.company] || 0) + 1);
   const top = Math.max(0, ...Object.values(byCompany));
   const caution = positive.length < 15 ? `Too early to rank: only ${positive.length} positive repl${positive.length === 1 ? "y" : "ies"} so far${top > 1 && top * 2 >= positive.length ? `, ${top === positive.length ? "all" : top} of them from one company` : ""}.` : "";
-  const f = statsView.filter, bucket = BUCKETS.find(b => b[0] === f);
-  let companies = "";
-  if (bucket){
-    const items = rows.filter(x => x.bucket === f).sort((a,b) => String(b.applied_date || b.date).localeCompare(String(a.applied_date || a.date)));
-    const shown = statsView.all ? items : items.slice(0, LIST_SHOWN);
-    companies = `<p class="label">${bucket[1]} (${items.length})</p><div class="group">${shown.map(x => {
+  setHtml(box, `<p class="label">Applications</p>
+    <div class="overview">
+      <p><b>${total}</b> sent</p>
+      <div class="bar" aria-hidden="true"><span style="width:${pct(waiting)}%;background:var(--idle)"></span><span style="width:${pct(rejected)}%;background:var(--bad)"></span><span style="width:${pct(positive.length)}%;background:var(--green)"></span></div>
+      <p class="sm">${waiting} no response · ${rejected} rejected · ${oa} OA · ${interviews} interview${interviews === 1 ? "" : "s"}</p>
+    </div>
+    <div class="group">${BUCKETS.map(([key, name, color]) => `<button type="button" class="row stat" data-act="stats" data-key="${key}"><i class="swatch" style="background:${color}"></i><span class="txt">${name}</span><span class="count">${countOf(apps.rows, key)}</span><em class="chev" aria-hidden="true">›</em></button>`).join("")}</div>
+    ${list.length ? `<p class="label">By role type</p>
+    <div class="roles">${list.map(([k, xs]) => {
+      const p = countOf(xs, "positive"), r = countOf(xs, "rejected");
+      return `<div><div class="rl"><span>${esc(ROLE_NAMES[k] || k)}, ${xs.length}</span><span>${p || r ? `${p} OA/interview · ${r} rejected` : "no replies"}</span></div><i style="width:${Math.max(3, xs.length / most * 100).toFixed(0)}%"></i></div>`;
+    }).join("")}</div>` : ""}
+    ${caution ? `<p class="sm caution">${esc(caution)}</p>` : ""}`);
+}
+function statsHtml(){ // the companies behind one line of the Applications list
+  const bucket = BUCKETS.find(b => b[0] === statsView.filter) || BUCKETS[0], f = bucket[0];
+  const items = apps.rows.filter(x => x.bucket === f).sort((a,b) => String(b.applied_date || b.date).localeCompare(String(a.applied_date || a.date)));
+  const shown = statsView.all ? items : items.slice(0, LIST_SHOWN);
+  return `<div class="nav"><button type="button" class="textbtn back" data-act="back">‹ Today</button><button type="button" class="textbtn" data-act="refresh">${refreshing ? "Refreshing…" : "Refresh"}</button></div>
+    <h2 class="title">${esc(bucket[1])}</h2>
+    <p class="label">${items.length} application${items.length === 1 ? "" : "s"}</p>
+    <div class="group">${shown.map(x => {
       const url = safeUrl(x.job_url) || safeUrl(x.application_url);
       const note = (f === "positive" || f === "ready") && x.needs_from_you && x.needs_from_you.toLowerCase() !== "none" ? x.needs_from_you : "";
       const body = `<span class="txt"><span class="pt">${esc(x.company)}</span><span class="pm">${esc([x.role, x.applied_date || x.date].filter(Boolean).join(" · "))}</span>${note ? `<span class="pf" title="${esc(note)}">${esc(note)}</span>` : ""}</span>`;
       return `<div class="job">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${body}<em class="chev" aria-hidden="true">›</em></a>` : `<div>${body}</div>`}</div>`;
     }).join("") || `<p class="sm" style="padding:12px 0">None yet.</p>`}${shown.length < items.length ? `<button type="button" class="showall" data-act="statsall">Show all ${items.length}</button>` : ""}</div>`;
-  }
-  const overview = `<div class="bar" aria-hidden="true"><span style="width:${pct(waiting)}%;background:var(--idle)"></span><span style="width:${pct(rejected)}%;background:var(--bad)"></span><span style="width:${pct(positive.length)}%;background:var(--green)"></span></div>
-    <p class="details">${waiting} no response · ${rejected} rejected · ${oa} OA · ${interviews} interview${interviews === 1 ? "" : "s"}</p>
-    <p class="label">By role type</p>
-    <div class="roles">${list.map(([k, xs]) => {
-      const p = countOf(xs, "positive"), r = countOf(xs, "rejected");
-      return `<div><div class="rl"><span>${esc(ROLE_NAMES[k] || k)}, ${xs.length}</span><span>${p || r ? `${p} OA/interview · ${r} rejected` : "no replies"}</span></div><i style="width:${Math.max(3, xs.length / most * 100).toFixed(0)}%"></i></div>`;
-    }).join("")}</div>
-    ${caution ? `<p class="sm">${esc(caution)}</p>` : ""}`;
-  return `<div class="nav"><button type="button" class="textbtn back" data-act="back">‹ Today</button><button type="button" class="textbtn" data-act="refresh">${refreshing ? "Refreshing…" : "Refresh"}</button></div>
-    <h2 class="title">${bucket ? esc(bucket[1]) : `${total} applications`}</h2>
-    ${bucket ? companies : overview}`;
 }
 
 // --- rendering --------------------------------------------------------------
