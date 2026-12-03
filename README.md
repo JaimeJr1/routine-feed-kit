@@ -12,7 +12,11 @@ A page that shows what your Claude routines did today, in an iPhone-style list. 
 Claude publishes your page, pins it to your sidebar, and asks what you want on it: your existing routines, or new ones it sets up with you (job shortlist, inbox watch, morning brief, weekly review, or anything you describe). For new ones it asks a few questions about you, such as which roles, where, and what to skip.
 At the end, click **Install as app** on the page.
 
-Messaging a run works only in that installed app, on a Mac with the Claude Code `claude` command installed and signed in. The app asks for full access the first time. That lets the page run programs and change files on your computer; it uses this to send your messages and open runs. It asks again after each page update.
+On a shortlist you can also press **I applied** for the jobs you sent yourself.
+
+Messaging a run works only in that installed app, on a Mac with the Claude Code `claude` command installed and signed in. The app asks for full access the first time. That lets the page run programs and change files on your computer; it uses this to send your messages and open runs. It asks again after each page update: turn it on from the menu bar (Routine Feed → Permissions).
+
+**Applications list (optional, off by default).** If you keep a CSV log of your applications, ask Claude to set `APPLICATIONS_CSV` in the page to its path and publish again. It needs the columns `company`, `role`, `status`, `applied_date`, `role_type` and `job_url` (and optionally `needs_from_you`). Statuses it understands: `submitted`, `received`, `rejected`, `assessment`, `interview`, `ready for review`. The file is read on your computer and not uploaded.
 
 Before you start: connect Google Drive (claude.ai → Settings → Connectors). Connect Gmail and Google Calendar too if you want the inbox or calendar routines.
 

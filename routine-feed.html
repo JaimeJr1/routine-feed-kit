@@ -147,7 +147,7 @@ button.row{display:flex;gap:12px;align-items:center;width:100%;padding:12px 0;ba
 .row .sm{margin:1px 0 0}
 .chev{font-style:normal;font-size:20px;line-height:1;color:var(--faint);flex:none}
 .dotnew{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
-main.in-detail>:not(#detail):not(#notice){display:none}
+main.in-detail>:not(#detail):not(#notice):not(#access){display:none}
 #detail{display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 60px)}
 #detail p{margin:0}
 .nav{display:flex;justify-content:space-between;align-items:center}
@@ -178,8 +178,24 @@ main.in-detail>:not(#detail):not(#notice){display:none}
 .chatbar b{font-size:14px;font-weight:600}
 .chatbar span{flex:1;min-width:0;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chatbar em{font-style:normal;font-size:18px;line-height:1;color:var(--accent)}
-.msgs{display:flex;flex-direction:column;gap:8px;max-height:38vh;overflow-y:auto}
+.msgs{display:flex;flex-direction:column;gap:8px;max-height:28vh;overflow-y:auto}
 .bubble.them{background:var(--chip)}
+.tickdone{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:var(--green);color:#fff;font:700 13px/1 var(--body);cursor:pointer}
+.applied{font:600 11.5px var(--body);color:var(--ok);background:var(--ok-bg);border-radius:999px;padding:2px 8px;margin-left:4px}
+.pair{display:flex;gap:8px}
+.pair .btn{flex:1;padding:8px 12px}
+.navr{display:flex;gap:16px;align-items:center}
+.sechead{display:flex;justify-content:space-between;align-items:baseline}
+.sechead .textbtn{padding-right:16px}
+button.row.stat{padding:12px 0}
+.swatch{width:10px;height:10px;border-radius:50%;flex:none}
+.row.stat .txt{font-size:15px;flex:1}
+.count{color:var(--muted);font-variant-numeric:tabular-nums}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--chip)}
+.roles{background:var(--card);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:12px;font-size:14px}
+.rl{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rl span+span{color:var(--muted)}
+.roles i{display:block;height:6px;border-radius:3px;background:var(--accent);margin-top:5px}
 </style>
 
 <main>
@@ -197,9 +213,11 @@ main.in-detail>:not(#detail):not(#notice){display:none}
   </section>
 
   <div id="notice"></div>
+  <div id="access" hidden></div>
   <section class="setup" id="setup" hidden aria-live="polite"></section>
   <section class="feed" id="feed" aria-live="polite"></section>
   <section id="detail" hidden></section>
+  <section id="apps" hidden></section>
 
   <section id="upwrap" hidden>
     <p class="label">Coming up</p>
@@ -208,7 +226,7 @@ main.in-detail>:not(#detail):not(#notice){display:none}
 
   <section class="panel" id="manage" hidden></section>
 
-  <div class="foot"><span id="fresh">Not loaded yet</span><span class="footbtns"><button type="button" id="installbtn" hidden>Install as app</button><button type="button" id="managebtn" hidden>Manage routines</button></span></div>
+  <div class="foot"><span id="fresh">Not loaded yet</span><span class="footbtns"><button type="button" data-act="refresh">Refresh</button><button type="button" id="installbtn" hidden>Install as app</button><button type="button" id="managebtn" hidden>Manage routines</button></span></div>
 </main>
 
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
@@ -342,7 +360,7 @@ function replySidOf(title){ const m = /^reply__(session_[A-Za-z0-9]+)__/.exec(St
 function loadChat(sid){ try { const a = JSON.parse(localStorage.getItem("chat:" + sid) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } }
 function saveChat(sid, list){ lsSet("chat:" + sid, JSON.stringify(list.slice(-30))); }
 function thread(sid){
-  const mine = loadChat(sid).map(m => ({me:true, t:m.t, text:String(m.text)}));
+  const mine = loadChat(sid).map(m => ({me:true, t:m.t, text:String(m.show || m.text)}));
   const theirs = replyFiles.filter(f => replySidOf(f.title) === sid).map(f => {
     const e = entries.get(f.id);
     return e && !e.error && e.text ? {me:false, t:Date.parse(f.createdTime), text:String(e.text).slice(0, 1200)} : null;
@@ -360,6 +378,26 @@ function replyRequest(sid){
 // opens the pop-up itself and waits for the answer, and rejects with EPERM if access is off.
 const noAccess = e => /^EPERM\b/.test(String(e && e.message || e));
 const NO_ACCESS = "Not sent: full access is off for this app.";
+const WINDOW_HIDDEN = "Not sent: turn on full access from the menu bar (Routine Feed, then Permissions), then try again.";
+// Full access resets after every page update. Asking while someone is looking at the window avoids a failed send later.
+let access = null; // "granted" | "prompt" | "denied" | "unavailable" | null (not checked)
+async function checkAccess(){
+  if (!canChat() || !desk.permissions) return;
+  const st = await desk.permissions.state("full-access").catch(() => null);
+  const changed = st !== access;
+  access = st;
+  if (st === "granted"){
+    for (const [sid, msg] of chatError) if (msg === NO_ACCESS || msg === WINDOW_HIDDEN) chatError.delete(sid);
+    loadApps();
+  }
+  if (changed) render();
+}
+function renderAccess(){
+  const box = $("access"), need = canChat() && (access === "prompt" || access === "denied");
+  box.hidden = !need;
+  box.innerHTML = need ? `<div class="note"><p><b>Messaging is off.</b> In the menu bar, choose Routine Feed, then Permissions, and turn on full access. It lets the page run programs and change files on this Mac.</p></div>` : "";
+}
+window.addEventListener("focus", () => checkAccess());
 async function openChrome(){
   const r = await desk.childProcess.exec('/usr/bin/open -g -a "Google Chrome"', {timeout: 10000});
   if (r.code !== 0) throw new Error("Chrome didn't open, so nothing was sent to Claude");
@@ -386,7 +424,8 @@ function runClaude(bin, args){
 }
 async function sendToRun(sid, text, opts){
   text = String(text || "").trim();
-  if (!text || sending.has(sid) || !/^session_[A-Za-z0-9]+$/.test(sid) || !/^[\w-]+$/.test(folderId || "") || !canChat()) return;
+  if (!text || sending.has(sid) || !/^session_[A-Za-z0-9]+$/.test(sid) || !/^[\w-]+$/.test(folderId || "") || !canChat()) return false;
+  let delivered = false;
   sending.add(sid); chatError.delete(sid); render();
   try {
     const bin = await findClaude();
@@ -394,18 +433,44 @@ async function sendToRun(sid, text, opts){
     const r = await runClaude(bin, ["-p", "--cloud", sid, "--output-format", "json", "--", `${text}\n\n${replyRequest(sid)}`]);
     let ok = false; try { ok = JSON.parse(r.out.trim()).ok === true; } catch {}
     if (r.code !== 0 || !ok) throw new Error((r.err || r.out || "claude exited " + r.code).trim().slice(0, 160));
-    saveChat(sid, loadChat(sid).concat({t:Date.now(), text}));
-    drafts.delete(sid);
+    saveChat(sid, loadChat(sid).concat({t:Date.now(), text, show:(opts && opts.show) || undefined}));
+    delivered = true;
+    if ((drafts.get(sid) || "").trim() === text) drafts.delete(sid);
     pollSoon();
   } catch (e){
-    chatError.set(sid, noAccess(e) ? NO_ACCESS : "Not sent: " + String(e && e.message || e).slice(0, 180));
+    const raw = String(e && e.message || e);
+    chatError.set(sid, noAccess(e) ? NO_ACCESS : /^ENOTSUP\b/.test(raw) ? WINDOW_HIDDEN : "Not sent: " + raw.slice(0, 180));
   }
   sending.delete(sid); render();
+  checkAccess();
+  return delivered;
+}
+// "I applied" is the user's own word. Rows are marked at once; the run is then asked to update the application log.
+let confirmAll = null; // result-file id whose "Applied to all" button is waiting for a second tap
+function numsIn(kind, id){ try { const a = JSON.parse(lsGet(kind + ":" + id) || "[]"); return new Set(Array.isArray(a) ? a.filter(Number.isInteger) : []); } catch { return new Set(); } }
+const saveNums = (kind, id, set) => lsSet(kind + ":" + id, JSON.stringify([...set].sort((a,b) => a-b)));
+async function tellLog(fileId, sid){
+  const told = numsIn("told", fileId), fresh = [...numsIn("applied", fileId)].filter(n => !told.has(n));
+  if (!sid || !fresh.length || !canChat()) return;
+  const ok = await sendToRun(sid, `I submitted the applications for these numbers on your list myself: ${fresh.join(", ")}. Note that I applied to them, in my application log if you keep one. Do not fill or submit anything.`, {show:`I applied to ${fresh.join(", ")}.`});
+  if (ok){ const now = numsIn("told", fileId); fresh.forEach(n => now.add(n)); saveNums("told", fileId, now); render(); }
+}
+function markApplied(fileId, sid, nums){
+  const done = numsIn("applied", fileId); nums.forEach(n => done.add(n)); saveNums("applied", fileId, done);
+  confirmAll = null; render(); tellLog(fileId, sid);
+}
+function unmarkApplied(fileId, sid, n){
+  const done = numsIn("applied", fileId); done.delete(n); saveNums("applied", fileId, done);
+  const told = numsIn("told", fileId), wasTold = told.delete(n); saveNums("told", fileId, told);
+  const picks = picksFor(fileId); picks.delete(n); savePicks(fileId, picks);
+  render();
+  if (wasTold && sid) sendToRun(sid, `Correction: I have not submitted number ${n} on your list. Correct your note, and my application log if you keep one. Do not fill or submit anything.`, {show:`I haven't submitted ${n}.`});
 }
 let pollTimer = null;
-function pollSoon(){ // look for a reply every 10 s for two minutes, then every 30 s, until REPLY_WAIT passes
+const WATCH_FOR = 30*6e4;
+function pollSoon(){ // a run can reply several times: check every 10 s for two minutes after a message, then every 30 s, for WATCH_FOR
   clearTimeout(pollTimer);
-  const ages = Object.keys(localStorage).filter(k => k.startsWith("chat:")).map(k => waitingSince(k.slice(5))).filter(Boolean).map(t => Date.now() - t).filter(a => a < REPLY_WAIT);
+  const ages = Object.keys(localStorage).filter(k => k.startsWith("chat:")).map(k => { const mine = loadChat(k.slice(5)); return mine.length ? mine[mine.length-1].t : 0; }).filter(Boolean).map(t => Date.now() - t).filter(a => a < WATCH_FOR);
   if (!ages.length) return;
   pollTimer = setTimeout(async () => { await refresh(); pollSoon(); }, Math.min(...ages) < 12e4 ? 1e4 : 3e4);
 }
@@ -433,6 +498,15 @@ function chatHtml(sid){
     </div>
   </div>`;
 }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkAccess(); if (!document.hidden && mcp && lastFetch && Date.now() - lastFetch > 3e4) refresh(); });
+let refreshing = false;
+async function refreshNow(){
+  if (refreshing) return;
+  refreshing = true; render();
+  await refresh();
+  await loadApps(true);
+  refreshing = false; render();
+}
 document.addEventListener("input", ev => { const i = ev.target; if (i && i.dataset && i.dataset.draft) drafts.set(i.dataset.draft, i.value); });
 document.addEventListener("keydown", ev => {
   const i = ev.target;
@@ -454,6 +528,93 @@ function showScreen(detail){
   document.querySelector("main").classList.toggle("in-detail", detail);
 }
 
+// --- application log ----------------------------------------------------------
+// Read straight from this computer when full access is already on; nothing from it is uploaded or sent.
+const APPLICATIONS_CSV = ""; // path to your own application log, e.g. "~/Documents/applications.csv"; "" turns this section off
+const BUCKETS = [["positive","Interview / OA","var(--green)"], ["ready","Ready to submit","var(--amber)"], ["waiting","No response","var(--idle)"], ["rejected","Rejected","var(--bad)"]];
+const ROLE_NAMES = {swe:"SWE", systems:"Systems", embedded:"Embedded", quant_dev:"Quant dev", ml:"ML"};
+const LIST_SHOWN = 40;
+let apps = null;          // {rows} | {error} | null (not read yet)
+let appsReadAt = 0;
+let statsView = null;     // null, or {filter: bucket key | null, all: bool}
+function parseCsv(text){
+  const rows = []; let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (quoted){ if (c === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else quoted = false; } else cell += c; }
+    else if (c === '"') quoted = true;
+    else if (c === ","){ row.push(cell); cell = ""; }
+    else if (c === "\n"){ row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  if (cell || row.length){ row.push(cell); rows.push(row); }
+  const head = (rows.shift() || []).map(h => h.replace(/^﻿/, "").trim());
+  return rows.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] || "").trim()])));
+}
+function bucketOf(x){
+  const st = String(x.status || "").toLowerCase();
+  if (st.startsWith("skipped") || st.startsWith("needs") || st === "posting closed" || st.startsWith("withdrawn")) return null;
+  if (st.startsWith("rejected")) return "rejected";
+  if (/assessment|interview|offer/.test(st)) return "positive";
+  if (st === "ready for review") return "ready";
+  return (st === "submitted" || st === "received" || x.applied_date) ? "waiting" : null;
+}
+async function loadApps(force){
+  if (!APPLICATIONS_CSV || !canChat() || access !== "granted" || (!force && Date.now() - appsReadAt < 3e4)) return;
+  appsReadAt = Date.now();
+  let next;
+  try {
+    const rows = parseCsv(await desk.fs.readFile(APPLICATIONS_CSV, "utf8")).map(x => ({...x, bucket: bucketOf(x)})).filter(x => x.bucket && x.company);
+    next = {rows};
+  } catch (e){ next = {error: String(e && e.message || e).slice(0, 120)}; }
+  apps = next; render();
+}
+const countOf = (rows, key) => rows.filter(x => x.bucket === key).length;
+function renderApps(){
+  const box = $("apps"), show = !!APPLICATIONS_CSV && canChat() && !!apps;
+  box.hidden = !show;
+  if (!show){ box.innerHTML = ""; return; }
+  if (apps.error){ box.innerHTML = `<p class="label">Applications</p><div class="note"><p>Couldn't read your application log (${esc(apps.error)}).</p></div>`; return; }
+  box.innerHTML = `<div class="sechead"><p class="label">Applications</p><button type="button" class="textbtn" data-act="stats">See stats</button></div>
+    <div class="group">${BUCKETS.map(([key, name, color]) => `<button type="button" class="row stat" data-act="stats" data-key="${key}"><i class="swatch" style="background:${color}"></i><span class="txt">${name}</span><span class="count">${countOf(apps.rows, key)}</span><em class="chev" aria-hidden="true">›</em></button>`).join("")}</div>`;
+}
+function statsHtml(){
+  const rows = apps.rows, sent = rows.filter(x => x.bucket !== "ready"), total = sent.length;
+  const waiting = countOf(sent, "waiting"), rejected = countOf(sent, "rejected"), positive = sent.filter(x => x.bucket === "positive");
+  const oa = positive.filter(x => /assessment/i.test(x.status)).length, interviews = positive.length - oa;
+  const pct = n => total ? (n / total * 100).toFixed(1) : 0;
+  const roles = {};
+  for (const x of sent){ const k = x.role_type || "other"; (roles[k] ||= []).push(x); }
+  const list = Object.entries(roles).sort((a,b) => b[1].length - a[1].length);
+  const most = list.length ? list[0][1].length : 1;
+  const byCompany = {}; positive.forEach(x => byCompany[x.company] = (byCompany[x.company] || 0) + 1);
+  const top = Math.max(0, ...Object.values(byCompany));
+  const caution = positive.length < 15 ? `Too early to rank: only ${positive.length} positive repl${positive.length === 1 ? "y" : "ies"} so far${top > 1 && top * 2 >= positive.length ? `, ${top === positive.length ? "all" : top} of them from one company` : ""}.` : "";
+  const f = statsView.filter, bucket = BUCKETS.find(b => b[0] === f);
+  let companies = "";
+  if (bucket){
+    const items = rows.filter(x => x.bucket === f).sort((a,b) => String(b.applied_date || b.date).localeCompare(String(a.applied_date || a.date)));
+    const shown = statsView.all ? items : items.slice(0, LIST_SHOWN);
+    companies = `<p class="label">${bucket[1]} (${items.length})</p><div class="group">${shown.map(x => {
+      const url = safeUrl(x.job_url) || safeUrl(x.application_url);
+      const note = (f === "positive" || f === "ready") && x.needs_from_you && x.needs_from_you.toLowerCase() !== "none" ? x.needs_from_you : "";
+      const body = `<span class="txt"><span class="pt">${esc(x.company)}</span><span class="pm">${esc([x.role, x.applied_date || x.date].filter(Boolean).join(" · "))}</span>${note ? `<span class="pf" title="${esc(note)}">${esc(note)}</span>` : ""}</span>`;
+      return `<div class="job">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${body}<em class="chev" aria-hidden="true">›</em></a>` : `<div>${body}</div>`}</div>`;
+    }).join("") || `<p class="sm" style="padding:12px 0">None yet.</p>`}${shown.length < items.length ? `<button type="button" class="showall" data-act="statsall">Show all ${items.length}</button>` : ""}</div>`;
+  }
+  const overview = `<div class="bar" aria-hidden="true"><span style="width:${pct(waiting)}%;background:var(--idle)"></span><span style="width:${pct(rejected)}%;background:var(--bad)"></span><span style="width:${pct(positive.length)}%;background:var(--green)"></span></div>
+    <p class="details">${waiting} no response · ${rejected} rejected · ${oa} OA · ${interviews} interview${interviews === 1 ? "" : "s"}</p>
+    <p class="label">By role type</p>
+    <div class="roles">${list.map(([k, xs]) => {
+      const p = countOf(xs, "positive"), r = countOf(xs, "rejected");
+      return `<div><div class="rl"><span>${esc(ROLE_NAMES[k] || k)}, ${xs.length}</span><span>${p || r ? `${p} OA/interview · ${r} rejected` : "no replies"}</span></div><i style="width:${Math.max(3, xs.length / most * 100).toFixed(0)}%"></i></div>`;
+    }).join("")}</div>
+    ${caution ? `<p class="sm">${esc(caution)}</p>` : ""}`;
+  return `<div class="nav"><button type="button" class="textbtn back" data-act="back">‹ Today</button><button type="button" class="textbtn" data-act="refresh">${refreshing ? "Refreshing…" : "Refresh"}</button></div>
+    <h2 class="title">${bucket ? esc(bucket[1]) : `${total} applications`}</h2>
+    ${bucket ? companies : overview}`;
+}
+
 // --- rendering --------------------------------------------------------------
 function render(){
   const now = Date.now();
@@ -461,10 +622,12 @@ function render(){
   $("managebtn").hidden = folderState !== "ready";
   renderManage();
 
+  renderAccess();
+  renderApps();
   const mode = setupMode();
   renderSetup(mode);
   if (mode === "full"){
-    current = null; showScreen(false);
+    current = null; statsView = null; showScreen(false);
     ring(0,0,false);
     $("summary").textContent = "Let's set up your feed.";
     $("feed").innerHTML = ""; $("upwrap").hidden = true; appBadge(0); footer(); return;
@@ -499,10 +662,13 @@ function render(){
   }
 
   $("summary").hidden = !!lastFetch && !bad; // the ring says enough when all is well
-  const shown = current && today.find(x => x.r.key === current);
+  const stats = !!(statsView && apps && apps.rows);
+  if (!stats) statsView = null;
+  const shown = !stats && current && today.find(x => x.r.key === current);
   if (!shown) current = null;
-  showScreen(!!shown);
-  if (shown) drawDetail(detailHtml(shown));
+  showScreen(stats || !!shown);
+  if (stats) drawDetail(statsHtml());
+  else if (shown) drawDetail(detailHtml(shown));
   if (!today.length){
     $("feed").innerHTML = lastFetch ? `<div class="note"><p>${files.length ? "Nothing has reported yet today." : "No results yet. Each routine appears here after its next run."} Upcoming runs are listed below.</p></div>` : "";
   } else {
@@ -638,7 +804,9 @@ function viewOf(x){
   const sid = runUrl ? RUN_RE.exec(runUrl)[1] : null;
   const items = status === "worked" && f ? itemsOf(e) : [];
   const picksSent = sid ? loadChat(sid).some(m => /^Go ahead with /.test(m.text)) : false;
-  return {r, f, e, status, ok, headline, when, runUrl, sid, items, needsYou: (items.length && !picksSent) || (sid && unread(sid))};
+  const applied = items.length ? items.filter(it => numsIn("applied", f.id).has(it.n)).length : 0;
+  return {r, f, e, status, ok, headline: applied ? `${applied} of ${items.length} applied` : headline, when, runUrl, sid, items, applied,
+    needsYou: (items.length && !picksSent && !applied) || (sid && unread(sid))};
 }
 function rowHtml(x){
   const v = viewOf(x), bad = v.status === "failed" || v.status === "missed";
@@ -650,26 +818,47 @@ function rowHtml(x){
 }
 function jobsHtml(v){
   if (!v.items.length) return "";
-  const chosen = picksFor(v.f.id), all = showAll.has(v.f.id) || v.items.length <= JOBS_SHOWN + 1;
+  const chosen = picksFor(v.f.id), done = numsIn("applied", v.f.id), all = showAll.has(v.f.id) || v.items.length <= JOBS_SHOWN + 1;
   const list = all ? v.items : v.items.filter((it, i) => i < JOBS_SHOWN || chosen.has(it.n));
   return `<div class="group">${list.map(it => {
-    const body = `<span class="txt"><span class="pt">${esc(it.company)}</span><span class="pm">${esc([it.role, it.location].filter(Boolean).join(" · "))}</span>${it.fit || it.note ? `<span class="pf" title="${esc([it.fit, it.note].filter(Boolean).join(" · "))}">${esc(it.fit || it.note)}</span>` : ""}</span>`;
-    return `<div class="job"><input type="checkbox" data-pick="${it.n}" data-file="${esc(v.f.id)}" aria-label="Pick ${it.n}, ${esc(it.company)}" ${chosen.has(it.n) ? "checked" : ""}>
+    const body = `<span class="txt"><span class="pt">${esc(it.company)}${done.has(it.n) ? ` <span class="applied">Applied</span>` : ""}</span><span class="pm">${esc([it.role, it.location].filter(Boolean).join(" · "))}</span>${it.fit || it.note ? `<span class="pf" title="${esc([it.fit, it.note].filter(Boolean).join(" · "))}">${esc(it.fit || it.note)}</span>` : ""}</span>`;
+    const mark = done.has(it.n)
+      ? `<button type="button" class="tickdone" data-act="unapply" data-key="${esc(v.f.id)}" data-n="${it.n}" data-sid="${v.sid || ""}" aria-label="Applied to ${esc(it.company)}. Tap to undo">✓</button>`
+      : `<input type="checkbox" data-pick="${it.n}" data-file="${esc(v.f.id)}" aria-label="Pick ${it.n}, ${esc(it.company)}" ${chosen.has(it.n) ? "checked" : ""}>`;
+    return `<div class="job">${mark}
       ${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">${body}<em class="chev" aria-hidden="true">›</em></a>` : `<div>${body}</div>`}</div>`;
   }).join("")}${all ? "" : `<button type="button" class="showall" data-act="showall" data-key="${esc(v.f.id)}">Show all ${v.items.length}</button>`}</div>`;
 }
 function picksHtml(v){
   if (!v.items.length) return "";
-  const chosen = picksFor(v.f.id), nums = v.items.filter(it => chosen.has(it.n)).map(it => it.n);
-  if (!nums.length) return `<p class="sm center">Tick the jobs you want.</p>`;
-  const msg = `Go ahead with ${nums.join(", ")}.`, label = `${nums.length} pick${nums.length === 1 ? "" : "s"}`;
-  if (v.sid && canChat()){
-    const sent = loadChat(v.sid).some(m => m.text === msg), busy = sending.has(v.sid);
-    return `<button type="button" class="cta wide" data-act="sendpicks" data-key="${v.sid}" data-msg="${esc(msg)}" ${busy || sent ? "disabled" : ""}>${busy ? "Sending…" : sent ? "Sent ✓" : "Send " + label}</button>
-      ${sent || busy ? "" : `<p class="sm center">${OPEN_CHROME_ON_PICKS ? "Chrome opens and Claude starts these applications." : "Your picks go to the run that made this list."}</p>`}`;
+  const id = v.f.id, chosen = picksFor(id), done = numsIn("applied", id), total = v.items.length;
+  const nums = v.items.filter(it => chosen.has(it.n) && !done.has(it.n)).map(it => it.n);
+  const left = v.items.filter(it => !done.has(it.n)).map(it => it.n);
+  const busy = !!v.sid && sending.has(v.sid);
+  const data = list => `data-key="${esc(id)}" data-sid="${v.sid || ""}" data-nums="${list.join(",")}"`;
+  let send = "";
+  if (nums.length){
+    const msg = `Go ahead with ${nums.join(", ")}.`, label = `${nums.length} pick${nums.length === 1 ? "" : "s"}`;
+    if (v.sid && canChat()){
+      const sent = loadChat(v.sid).some(m => m.text === msg);
+      send = `<button type="button" class="cta wide" data-act="sendpicks" data-key="${v.sid}" data-msg="${esc(msg)}" ${busy || sent ? "disabled" : ""}>${busy ? "Sending…" : sent ? "Sent ✓" : "Send " + label}</button>
+        ${sent || busy ? "" : `<p class="sm center">${OPEN_CHROME_ON_PICKS ? "Chrome opens and Claude starts these applications." : "Your picks go to the run that made this list."}</p>`}`;
+    } else {
+      const web = v.runUrl || (v.r.cta && v.r.cta.url);
+      send = `<div class="pickbar"><input readonly id="picktext-${esc(id)}" value="${esc(msg)}">${web ? claudeLink(web, "Copy &amp; open run", "cta", "", ` data-copy="${esc(msg)}" data-file="${esc(id)}"`) : ""}</div>`;
+    }
   }
-  const web = v.runUrl || (v.r.cta && v.r.cta.url);
-  return `<div class="pickbar"><input readonly id="picktext-${esc(v.f.id)}" value="${esc(msg)}">${web ? claudeLink(web, "Copy &amp; open run", "cta", "", ` data-copy="${esc(msg)}" data-file="${esc(v.f.id)}"`) : ""}</div>`;
+  if (!left.length) return `<p class="sm center">All ${total} marked applied ✓ Tap a green check to undo.</p>${logHtml(v)}`;
+  return `${send || `<p class="sm center">Tick jobs to send, or to mark the ones you submitted.</p>`}
+    <div class="pair">
+      ${nums.length ? `<button type="button" class="btn" data-act="applied" ${data(nums)}>I applied to ${nums.length}</button>` : ""}
+      <button type="button" class="btn" data-act="appliedall" ${data(left)}>${confirmAll === id ? `Tap again: mark ${left.length} applied` : "Applied to all"}</button>
+    </div>${logHtml(v)}`;
+}
+function logHtml(v){ // shown when a row is marked here but the run hasn't been told (send failed or was busy)
+  const told = numsIn("told", v.f.id), fresh = [...numsIn("applied", v.f.id)].filter(n => !told.has(n));
+  if (!fresh.length || !v.sid || !canChat() || sending.has(v.sid)) return "";
+  return `<div class="pair"><button type="button" class="btn" data-act="tell" data-key="${esc(v.f.id)}" data-sid="${v.sid}">Update my log (${fresh.length})</button></div>`;
 }
 function menuHtml(v){
   const links = (v.ok && Array.isArray(v.e.links) ? v.e.links : []).map(l => safeUrl(l && l.url) && !RUN_RE.test(l.url) ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label || "Open")}</a>` : "").join("");
@@ -692,7 +881,7 @@ function detailHtml(x){
     : v.ok ? String(v.e.details || "") : "";
   const dock = picksHtml(v) + (v.sid ? chatHtml(v.sid)
     : `${r.cta && status === "worked" ? claudeLink(r.cta.url, esc(r.cta.label), "cta wide") : ""}${status === "missed" || !v.ok ? "" : `<p class="sm center">No message box yet: this routine doesn't report its run link.</p>`}`);
-  return `<div class="nav"><button type="button" class="textbtn back" data-act="back">‹ Today</button><button type="button" class="textbtn more-btn" data-act="menu" aria-label="More" aria-expanded="${menuOpen}">•••</button></div>
+  return `<div class="nav"><button type="button" class="textbtn back" data-act="back">‹ Today</button><span class="navr"><button type="button" class="textbtn" data-act="refresh">${refreshing ? "Refreshing…" : "Refresh"}</button><button type="button" class="textbtn more-btn" data-act="menu" aria-label="More" aria-expanded="${menuOpen}">•••</button></span></div>
     ${menuOpen ? menuHtml(v) : ""}
     <div><h2 class="title">${esc(r.name)}</h2><p class="sm">${v.when ? esc(v.when) : ""}${status === "failed" || status === "missed" ? ` · <span class="st ${status}">${STATUS_LABEL[status]}</span>` : ""}</p></div>
     <p class="head">${esc(v.headline)}</p>
@@ -818,7 +1007,18 @@ document.addEventListener("click", async ev => {
       }).catch(() => { const m = $("installmsg"); if (m) m.textContent = "Couldn't install here."; });
       return;
     }
+    if (act !== "appliedall") confirmAll = null;
+    if (act === "refresh") return refreshNow();
+    if (act === "applied") return markApplied(key, b.dataset.sid, b.dataset.nums.split(",").map(Number));
+    if (act === "appliedall"){
+      if (confirmAll !== key){ confirmAll = key; render(); return; }
+      return markApplied(key, b.dataset.sid, b.dataset.nums.split(",").map(Number));
+    }
+    if (act === "unapply") return unmarkApplied(key, b.dataset.sid, Number(b.dataset.n));
+    if (act === "tell") return tellLog(key, b.dataset.sid);
     if (act === "back") return closeRoutine();
+    if (act === "stats"){ listScroll = window.scrollY; current = null; statsView = {filter: key || null, all: false}; render(); window.scrollTo(0, 0); return; }
+    if (act === "statsall"){ if (statsView) statsView.all = true; render(); return; }
     if (act === "menu"){ menuOpen = !menuOpen; render(); return; }
     if (act === "showall"){ showAll.add(key); render(); return; }
     if (act === "chatmin"){ lsSet("chatMin", chatMin() ? null : "1"); render(); return; }
@@ -869,8 +1069,8 @@ function openRoutine(key){
   loadHistory(key); render(); window.scrollTo(0, 0);
   const m = $("msgs"); if (m) m.scrollTop = m.scrollHeight;
 }
-function closeRoutine(){ current = null; menuOpen = false; render(); window.scrollTo(0, listScroll); }
-document.addEventListener("keydown", ev => { if (ev.key === "Escape" && current) closeRoutine(); });
+function closeRoutine(){ current = null; statsView = null; menuOpen = false; render(); window.scrollTo(0, listScroll); }
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && (current || statsView)) closeRoutine(); });
 $("managebtn").addEventListener("click", () => { manageOpen = !manageOpen; formState = null; render(); if (manageOpen) $("manage").scrollIntoView({behavior:"smooth", block:"start"}); });
 
 async function createFolder(btn){
@@ -1135,6 +1335,7 @@ function drawIcon(){
   if (desk.app){ // running as the installed app
     installState = "app";
     pollSoon();
+    checkAccess();
     desk.app.dock.setIcon(drawIcon()).catch(() => {});
     render();
     return;
