@@ -280,11 +280,17 @@ main.in-detail #left,main.in-detail #right{display:none}
 @media (min-width:960px){
   main{max-width:1180px;display:grid;grid-template-columns:220px minmax(0,600px) 280px;justify-content:center;align-items:start;gap:20px}
   #right,#left{order:0}
-  #right{align-self:stretch}
-  #streak{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:3}
+
+  #left,#right{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);max-height:calc(100vh - 24px);overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;padding-bottom:12px}
+  #left::-webkit-scrollbar,#right::-webkit-scrollbar{display:none}
   #left:empty{display:flex}
   main.in-detail #left,main.in-detail #right{display:flex}
 }
+.qline{margin-top:8px;padding-left:12px;border-left:4px solid;border-image:linear-gradient(#ffcc00,#ff9500) 1}
+#welcome .qline .quote{font:italic 500 18px/1.38 "New York",Georgia,serif;color:var(--fg);opacity:1;margin:0!important}
+#welcome .qline .by{font-size:12px;font-weight:600;color:var(--amber);margin-top:6px}
+.credit{font-size:11px;color:var(--faint);text-decoration:none;margin-left:10px}
+.sk-month{margin:8px 0 0;font:600 13px var(--body);opacity:.95}
 </style>
 
 <main>
@@ -318,7 +324,7 @@ main.in-detail #left,main.in-detail #right{display:none}
 
   <section class="panel" id="manage" hidden></section>
 
-  <div class="foot"><span id="fresh">Not loaded yet</span><span class="footbtns"><button type="button" data-act="refresh">Refresh</button><button type="button" id="installbtn" hidden>Install as app</button><button type="button" id="managebtn" hidden>Manage routines</button></span></div>
+  <div class="foot"><span><span id="fresh">Not loaded yet</span><a id="qcredit" class="credit" href="https://zenquotes.io/" target="_blank" rel="noopener" hidden>Quotes by ZenQuotes</a></span><span class="footbtns"><button type="button" data-act="refresh">Refresh</button><button type="button" id="installbtn" hidden>Install as app</button><button type="button" id="managebtn" hidden>Manage routines</button></span></div>
  </div>
  <aside id="right" aria-label="Streak and what is waiting"><div id="streak"></div><div id="waiting"></div></aside>
 </main>
@@ -764,7 +770,9 @@ function renderStreak(){
   const applied = new Set(apps && apps.rows ? apps.rows.map(x => x.applied_date).filter(Boolean) : []);
   const start = new Date(); start.setHours(12,0,0,0);
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - (showMonth ? 28 : 0)); // Monday
-  const cells = [];
+  const cells = [], end = new Date(start); end.setDate(start.getDate() + (showMonth ? 34 : 6));
+  const mon = d => d.toLocaleDateString([], {month:"long"});
+  const monthLabel = mon(start) === mon(end) ? `${mon(start)} ${start.getFullYear()}` : `${mon(start)} – ${mon(end)} ${end.getFullYear()}`;
   for (let i = 0; i < (showMonth ? 35 : 7); i++){
     const d = new Date(start); d.setDate(start.getDate() + i);
     const k = dayKey(d), used = days.has(k), app = applied.has(k);
@@ -773,6 +781,7 @@ function renderStreak(){
   }
   setHtml($("streak"), `<div class="streakcard">
     <div class="sk-head"><span class="flame" aria-hidden="true">🔥</span><b>${n} day streak</b></div>
+    <p class="sk-month">${monthLabel}</p>
     <div class="cal">${["M","T","W","T","F","S","S"].map(x => `<em>${x}</em>`).join("")}${cells.join("")}</div>
     <div class="sk-foot"><span>✓ opened · • applied</span><button type="button" data-act="month">${showMonth ? "This week" : "Show weeks"}</button></div>
   </div>`);
@@ -863,11 +872,12 @@ async function loadQuote(){
   } catch {}
 }
 function renderWelcome(){
+  $("qcredit").hidden = !quote;
   const name = lsGet("name") || USER_NAME;
   setHtml($("welcome"), `${editing === "name"
     ? `<input type="text" id="namein" maxlength="30" value="${esc(name)}" aria-label="Your name">`
     : `<button type="button" class="hi" data-act="editname" title="Tap to change your name">Welcome${name ? ", " + esc(name) : ""}</button>`}
-    ${quote ? `<p class="quote">“${esc(quote.q)}”</p><p class="by">${esc(quote.a)} · <a href="https://zenquotes.io/" target="_blank" rel="noopener">ZenQuotes</a></p>` : ""}`);
+    ${quote ? `<div class="qline"><p class="quote">“${esc(quote.q)}”</p><p class="by">— ${esc(quote.a)}</p></div>` : ""}`);
 }
 function startEditing(what){
   editing = what; render();
