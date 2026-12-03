@@ -147,7 +147,7 @@ button.row{display:flex;gap:12px;align-items:center;width:100%;padding:12px 0;ba
 .row .sm{margin:1px 0 0}
 .chev{font-style:normal;font-size:20px;line-height:1;color:var(--faint);flex:none}
 .dotnew{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
-main.in-detail>:not(#detail):not(#notice):not(#access){display:none}
+main.in-detail .center-col>:not(#detail):not(#notice):not(#access){display:none}
 #detail{display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 60px)}
 #detail p{margin:0}
 .nav{display:flex;justify-content:space-between;align-items:center}
@@ -222,15 +222,81 @@ html[data-nav="pop"]::view-transition-new(root){animation-name:from-left;z-index
 .overview{background:var(--card);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .overview b{font:700 24px/1 var(--display);letter-spacing:-.02em}
 .caution{padding:0 16px}
+/* three columns: companies, today, streak. Narrow windows stack them. */
+main{max-width:600px}
+.center-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+#left,#right{display:flex;flex-direction:column;gap:12px;min-width:0}
+#left:empty{display:none}
+#right{order:-1}
+#left{order:1}
+#streak:empty,#waiting:empty{display:none}
+main.in-detail #left,main.in-detail #right{display:none}
+.hero{flex-wrap:wrap;gap:14px;align-items:flex-start}
+.today{flex:none}
+#welcome{flex:1;min-width:180px;padding-top:4px}
+#welcome p{margin:0}
+.hi{font:700 22px/1.25 var(--display);color:var(--fg);background:none;border:0;padding:0;cursor:pointer;text-align:left}
+#welcome input,.dream input{font:600 16px var(--body);color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;width:100%;min-width:0}
+.quote{font-size:13px;line-height:1.4;color:var(--fg);opacity:.85;margin-top:4px!important}
+.by{font-size:11px;color:var(--faint)}
+.by a{color:inherit}
+.streakcard{background:#ff9500;color:#fff;border-radius:18px;padding:14px}
+.sk-head{display:flex;align-items:center;gap:8px;font-size:20px}
+.flame{font-size:26px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px;text-align:center}
+.cal em{font-style:normal;font-size:11px;font-weight:600;opacity:.85}
+.day{position:relative;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:11.5px;background:rgba(255,255,255,.18)}
+.day.later{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.day.used{background:#fff;color:#c25e00;font-weight:700}
+.day.now{box-shadow:0 0 0 2px #fff}
+.day i{position:absolute;bottom:2px;width:4px;height:4px;border-radius:50%;background:currentColor}
+.sk-foot{display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-top:10px;gap:8px}
+.sk-foot button{font:600 11px var(--body);color:#fff;background:rgba(255,255,255,.22);border:0;border-radius:999px;padding:4px 9px;cursor:pointer;white-space:nowrap}
+.waitcard{background:#ff3b30;color:#fff;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.waitcard p{margin:0;font-size:12px;font-weight:600}
+.waitrow{display:flex;gap:9px;align-items:center;background:none;border:0;padding:0;color:#fff;font:inherit;text-align:left;cursor:pointer;min-width:0}
+.waitrow span:last-child{display:flex;flex-direction:column;min-width:0}
+.waitrow b{font-size:14px}
+.waitrow small{font-size:12px;line-height:1.35}
+.waitpill{background:#fff;color:#8a140e;border:0;border-radius:12px;padding:9px 11px;font:600 12.5px var(--body);text-align:left;cursor:pointer}
+.logo{width:26px;height:26px;border-radius:7px;flex:none;object-fit:contain;background:#fff}
+.logo.big{width:46px;height:46px;border-radius:12px;padding:3px}
+.logo.letter{display:inline-flex;align-items:center;justify-content:center;color:#fff;font:700 13px var(--display)}
+.logo.big.letter{font-size:22px}
+.dream,.most{display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:0;border-radius:18px;padding:13px;color:#fff;font:inherit;text-align:left;cursor:pointer}
+.dream{background:#af52de}
+.most{background:#007aff}
+.dream p,.most p{margin:0;font-size:12px;font-weight:600}
+.dream b,.most b{font-size:16px;overflow-wrap:anywhere}
+.dream small,.most small{font-size:12px}
+.star{font-size:34px;line-height:46px}
+.co{display:flex;align-items:center;gap:4px}
+.coopen{flex:1;min-width:0;display:flex;gap:9px;align-items:center;background:none;border:0;padding:8px 0;color:var(--fg);font:14px var(--body);cursor:pointer;text-align:left}
+.coopen span:not(.logo){flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.coopen i{font-style:normal;color:var(--muted)}
+.costar{background:none;border:0;color:var(--line);font-size:15px;cursor:pointer;padding:4px}
+.costar.on{color:#ffcc00}
+#left .label{margin:0;padding:0 4px}
+@media (min-width:960px){
+  main{max-width:1180px;display:grid;grid-template-columns:220px minmax(0,600px) 280px;justify-content:center;align-items:start;gap:20px}
+  #right,#left{order:0}
+  #right{align-self:stretch}
+  #streak{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:3}
+  #left:empty{display:flex}
+  main.in-detail #left,main.in-detail #right{display:flex}
+}
 </style>
 
 <main>
+ <aside id="left" aria-label="Companies"></aside>
+ <div class="center-col">
   <section class="hero">
-    <div>
+    <div class="today">
       <p class="dateline" id="dateline"></p>
       <h1 id="hello">Today</h1>
       <p id="summary">Loading today's results…</p>
     </div>
+    <div id="welcome"></div>
     <svg class="ring" width="56" height="56" viewBox="0 0 78 78" aria-hidden="true">
       <circle cx="39" cy="39" r="31" fill="none" stroke="var(--chip)" stroke-width="9"/>
       <circle id="arc" cx="39" cy="39" r="31" fill="none" stroke="var(--ok)" stroke-width="9" stroke-linecap="round" stroke-dasharray="0 195" transform="rotate(-90 39 39)" style="opacity:0"/>
@@ -253,6 +319,8 @@ html[data-nav="pop"]::view-transition-new(root){animation-name:from-left;z-index
   <section class="panel" id="manage" hidden></section>
 
   <div class="foot"><span id="fresh">Not loaded yet</span><span class="footbtns"><button type="button" data-act="refresh">Refresh</button><button type="button" id="installbtn" hidden>Install as app</button><button type="button" id="managebtn" hidden>Manage routines</button></span></div>
+ </div>
+ <aside id="right" aria-label="Streak and what is waiting"><div id="streak"></div><div id="waiting"></div></aside>
 </main>
 
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
@@ -415,6 +483,7 @@ async function checkAccess(){
   if (st === "granted"){
     for (const [sid, msg] of chatError) if (msg === NO_ACCESS || msg === WINDOW_HIDDEN) chatError.delete(sid);
     loadApps();
+    loadQuote().then(render);
   }
   if (changed) render();
 }
@@ -585,7 +654,7 @@ function showScreen(detail){
 // --- application log ----------------------------------------------------------
 // Read straight from this computer when full access is already on; nothing from it is uploaded or sent.
 const APPLICATIONS_CSV = ""; // path to your own application log, e.g. "~/Documents/applications.csv"; "" turns this section off
-const BUCKETS = [["positive","Interview / OA","var(--green)"], ["ready","Ready to submit","var(--amber)"], ["waiting","No response","var(--idle)"], ["rejected","Rejected","var(--bad)"]];
+const BUCKETS = [["interview","Interview","var(--violet)"], ["oa","Online assessment","var(--green)"], ["ready","Ready to submit","var(--amber)"], ["waiting","No response","var(--idle)"], ["rejected","Rejected","var(--bad)"]];
 const ROLE_NAMES = {swe:"SWE", systems:"Systems", embedded:"Embedded", quant_dev:"Quant dev", ml:"ML"};
 const LIST_SHOWN = 40;
 let apps = null;          // {rows} | {error} | null (not read yet)
@@ -609,7 +678,8 @@ function bucketOf(x){
   const st = String(x.status || "").toLowerCase();
   if (st.startsWith("skipped") || st.startsWith("needs") || st === "posting closed" || st.startsWith("withdrawn")) return null;
   if (st.startsWith("rejected")) return "rejected";
-  if (/assessment|interview|offer/.test(st)) return "positive";
+  if (/interview|offer/.test(st)) return "interview";
+  if (/assessment/.test(st)) return "oa";
   if (st === "ready for review") return "ready";
   return (st === "submitted" || st === "received" || x.applied_date) ? "waiting" : null;
 }
@@ -630,8 +700,8 @@ function renderApps(){
   if (!show){ setHtml(box, ""); return; }
   if (apps.error){ setHtml(box, `<p class="label">Applications</p><div class="note"><p>Couldn't read your application log (${esc(apps.error)}).</p></div>`); return; }
   const sent = apps.rows.filter(x => x.bucket !== "ready"), total = sent.length;
-  const waiting = countOf(sent, "waiting"), rejected = countOf(sent, "rejected"), positive = sent.filter(x => x.bucket === "positive");
-  const oa = positive.filter(x => /assessment/i.test(x.status)).length, interviews = positive.length - oa;
+  const waiting = countOf(sent, "waiting"), rejected = countOf(sent, "rejected"), positive = sent.filter(x => x.bucket === "interview" || x.bucket === "oa");
+  const oa = countOf(sent, "oa"), interviews = countOf(sent, "interview");
   const pct = n => total ? (n / total * 100).toFixed(1) : 0;
   const roles = {};
   for (const x of sent){ const k = x.role_type || "other"; (roles[k] ||= []).push(x); }
@@ -643,30 +713,183 @@ function renderApps(){
   setHtml(box, `<p class="label">Applications</p>
     <div class="overview">
       <p><b>${total}</b> sent</p>
-      <div class="bar" aria-hidden="true"><span style="width:${pct(waiting)}%;background:var(--idle)"></span><span style="width:${pct(rejected)}%;background:var(--bad)"></span><span style="width:${pct(positive.length)}%;background:var(--green)"></span></div>
+      <div class="bar" aria-hidden="true"><span style="width:${pct(waiting)}%;background:var(--idle)"></span><span style="width:${pct(rejected)}%;background:var(--bad)"></span><span style="width:${pct(oa)}%;background:var(--green)"></span><span style="width:${pct(interviews)}%;background:var(--violet)"></span></div>
       <p class="sm">${waiting} no response · ${rejected} rejected · ${oa} OA · ${interviews} interview${interviews === 1 ? "" : "s"}</p>
     </div>
     <div class="group">${BUCKETS.map(([key, name, color]) => `<button type="button" class="row stat" data-act="stats" data-key="${key}"><i class="swatch" style="background:${color}"></i><span class="txt">${name}</span><span class="count">${countOf(apps.rows, key)}</span><em class="chev" aria-hidden="true">›</em></button>`).join("")}</div>
     ${list.length ? `<p class="label">By role type</p>
     <div class="roles">${list.map(([k, xs]) => {
-      const p = countOf(xs, "positive"), r = countOf(xs, "rejected");
-      return `<div><div class="rl"><span>${esc(ROLE_NAMES[k] || k)}, ${xs.length}</span><span>${p || r ? `${p} OA/interview · ${r} rejected` : "no replies"}</span></div><i style="width:${Math.max(3, xs.length / most * 100).toFixed(0)}%"></i></div>`;
+      const o = countOf(xs, "oa"), iv = countOf(xs, "interview"), r = countOf(xs, "rejected");
+      return `<div><div class="rl"><span>${esc(ROLE_NAMES[k] || k)}, ${xs.length}</span><span>${o || iv || r ? [iv ? `${iv} interview${iv === 1 ? "" : "s"}` : "", o ? `${o} OA` : "", r ? `${r} rejected` : ""].filter(Boolean).join(" · ") : "no replies"}</span></div><i style="width:${Math.max(3, xs.length / most * 100).toFixed(0)}%"></i></div>`;
     }).join("")}</div>` : ""}
     ${caution ? `<p class="sm caution">${esc(caution)}</p>` : ""}`);
 }
 function statsHtml(){ // the companies behind one line of the Applications list
-  const bucket = BUCKETS.find(b => b[0] === statsView.filter) || BUCKETS[0], f = bucket[0];
-  const items = apps.rows.filter(x => x.bucket === f).sort((a,b) => String(b.applied_date || b.date).localeCompare(String(a.applied_date || a.date)));
+  const only = statsView.company;
+  const bucket = only ? [null, only] : BUCKETS.find(b => b[0] === statsView.filter) || BUCKETS[0], f = bucket[0];
+  const items = apps.rows.filter(x => only ? x.company === only : x.bucket === f).sort((a,b) => String(b.applied_date || b.date).localeCompare(String(a.applied_date || a.date)));
   const shown = statsView.all ? items : items.slice(0, LIST_SHOWN);
   return `<div class="nav"><button type="button" class="textbtn back" data-act="back">‹ Today</button><button type="button" class="textbtn" data-act="refresh">${refreshing ? "Refreshing…" : "Refresh"}</button></div>
     <h2 class="title">${esc(bucket[1])}</h2>
     <p class="label">${items.length} application${items.length === 1 ? "" : "s"}</p>
     <div class="group">${shown.map(x => {
       const url = safeUrl(x.job_url) || safeUrl(x.application_url);
-      const note = (f === "positive" || f === "ready") && x.needs_from_you && x.needs_from_you.toLowerCase() !== "none" ? x.needs_from_you : "";
-      const body = `<span class="txt"><span class="pt">${esc(x.company)}</span><span class="pm">${esc([x.role, x.applied_date || x.date].filter(Boolean).join(" · "))}</span>${note ? `<span class="pf" title="${esc(note)}">${esc(note)}</span>` : ""}</span>`;
+      const note = (x.bucket === "interview" || x.bucket === "oa" || x.bucket === "ready") && x.needs_from_you && x.needs_from_you.toLowerCase() !== "none" ? x.needs_from_you : "";
+      const state = (BUCKETS.find(b => b[0] === x.bucket) || [])[1];
+      const body = `<span class="txt"><span class="pt">${esc(only ? x.role || x.company : x.company)}</span><span class="pm">${esc([only ? state : x.role, x.applied_date || x.date].filter(Boolean).join(" · "))}</span>${note ? `<span class="pf" title="${esc(note)}">${esc(note)}</span>` : ""}</span>`;
       return `<div class="job">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${body}<em class="chev" aria-hidden="true">›</em></a>` : `<div>${body}</div>`}</div>`;
     }).join("") || `<p class="sm" style="padding:12px 0">None yet.</p>`}${shown.length < items.length ? `<button type="button" class="showall" data-act="statsall">Show all ${items.length}</button>` : ""}</div>`;
+}
+
+// --- welcome, quote, streak, companies --------------------------------------
+const USER_NAME = "";             // shown after "Welcome"; tap the name on the page to change it
+const LOGO_DOMAINS = {};       // company name -> website, for names whose website can't be guessed
+let editing = null;            // "name" | "dream" while that text box is open
+let showMonth = false;
+const logoBusy = new Set();
+const dayKey = t => new Date(t).toLocaleDateString("en-CA"); // YYYY-MM-DD in this computer's time zone
+function openedDays(){ try { const a = JSON.parse(lsGet("days") || "[]"); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); } }
+function markToday(){
+  const days = openedDays(), today = dayKey(Date.now());
+  if (!days.has(today)){ days.add(today); lsSet("days", JSON.stringify([...days].sort().slice(-400))); }
+  return days;
+}
+function streakLength(days){
+  let n = 0; const d = new Date(); d.setHours(12,0,0,0);
+  while (days.has(dayKey(d))){ n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function renderStreak(){
+  const days = markToday(), n = streakLength(days), today = dayKey(Date.now());
+  const applied = new Set(apps && apps.rows ? apps.rows.map(x => x.applied_date).filter(Boolean) : []);
+  const start = new Date(); start.setHours(12,0,0,0);
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - (showMonth ? 28 : 0)); // Monday
+  const cells = [];
+  for (let i = 0; i < (showMonth ? 35 : 7); i++){
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const k = dayKey(d), used = days.has(k), app = applied.has(k);
+    const cls = [used ? "used" : "", k === today ? "now" : "", k > today ? "later" : ""].filter(Boolean).join(" ");
+    cells.push(`<span class="day ${cls}" title="${k}${used ? " · opened" : ""}${app ? " · applied" : ""}">${used ? "✓" : d.getDate()}${app ? "<i></i>" : ""}</span>`);
+  }
+  setHtml($("streak"), `<div class="streakcard">
+    <div class="sk-head"><span class="flame" aria-hidden="true">🔥</span><b>${n} day streak</b></div>
+    <div class="cal">${["M","T","W","T","F","S","S"].map(x => `<em>${x}</em>`).join("")}${cells.join("")}</div>
+    <div class="sk-foot"><span>✓ opened · • applied</span><button type="button" data-act="month">${showMonth ? "This week" : "Show weeks"}</button></div>
+  </div>`);
+}
+function deadlineIn(note){ const m = /(?:by|before|due)\s+(\d{4}-\d{2}-\d{2})/i.exec(note || ""); return m ? m[1] : null; }
+function waitingItems(){
+  if (!apps || !apps.rows) return null;
+  const today = dayKey(Date.now()), tests = {}, other = [];
+  for (const x of apps.rows){
+    const note = (x.needs_from_you || "").trim();
+    if (x.bucket === "interview" || x.bucket === "oa"){
+      const due = deadlineIn(note), key = x.bucket + "|" + x.company + (due && due < today ? "|passed" : "");
+      const t = tests[key] ||= {company: x.company, kind: x.bucket, count: 0, due: null, passed: !!(due && due < today)};
+      t.count++; if (due && (!t.due || due < t.due)) t.due = due;
+    } else if (x.bucket === "waiting" && note && note.toLowerCase() !== "none" && !/submit/i.test(note)){
+      other.push({company: x.company, note}); // "press Submit" notes on rows already submitted are out of date
+    }
+  }
+  const list = Object.values(tests).sort((a,b) => (a.passed - b.passed) || String(a.due || "9999").localeCompare(String(b.due || "9999")));
+  return {tests: list, other, ready: countOf(apps.rows, "ready")};
+}
+function dueText(due){
+  const days = Math.round((new Date(due + "T12:00") - new Date(dayKey(Date.now()) + "T12:00")) / 864e5);
+  const date = new Date(due + "T12:00").toLocaleDateString([], {weekday:"short", day:"numeric", month:"short"});
+  return days < 0 ? `Date passed (${date})` : days === 0 ? "Due today" : `Due ${date} · ${days} day${days === 1 ? "" : "s"} left`;
+}
+function renderWaiting(){
+  const w = waitingItems();
+  if (!w || !(w.tests.length || w.other.length || w.ready)){ setHtml($("waiting"), ""); return; }
+  const line = (company, sub, key) => `<button type="button" class="waitrow" data-act="company" data-key="${esc(company)}">${logoHtml(company)}<span><b>${esc(company)}</b><small>${esc(sub)}</small></span></button>`;
+  setHtml($("waiting"), `<div class="waitcard"><p>Waiting on you</p>
+    ${w.tests.filter(t => !t.passed).map(t => line(t.company, `${t.count} ${t.kind === "interview" ? "interview" : "test"}${t.count === 1 ? "" : "s"}${t.due ? " · " + dueText(t.due) : ""}`)).join("")}
+    ${w.other.slice(0,3).map(o => line(o.company, o.note.slice(0,70))).join("")}
+    ${w.ready ? `<button type="button" class="waitpill" data-act="stats" data-key="ready">${w.ready} filled forms to check or submit ›</button>` : ""}
+    ${w.tests.filter(t => t.passed).map(t => line(t.company, `${dueText(t.due)} · update your log`)).join("")}
+  </div>`);
+}
+function domainOf(company){
+  if (LOGO_DOMAINS[company]) return LOGO_DOMAINS[company];
+  const guess = String(company).toLowerCase().replace(/\(.*?\)/g, "").replace(/\b(inc|llc|ltd|corp|co|the)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
+  return guess ? guess + ".com" : null;
+}
+// Logos: only the company's website name is sent to Google's icon service; the picture is kept on this computer.
+async function fetchLogo(domain){
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) || logoBusy.has(domain) || !canChat() || access !== "granted") return;
+  logoBusy.add(domain);
+  try {
+    const r = await desk.childProcess.exec(`/usr/bin/curl -sfL -m 10 'https://www.google.com/s2/favicons?domain=${domain}&sz=128' | /usr/bin/base64`, {timeout: 15000});
+    const data = String(r.stdout || "").replace(/\s+/g, "");
+    if (/^[A-Za-z0-9+/=]{100,60000}$/.test(data)){ lsSet("logo:" + domain, data); render(); }
+    else lsSet("logo:" + domain, "none:" + dayKey(Date.now())); // no logo found; try again in a week
+  } catch {}
+  logoBusy.delete(domain);
+}
+const TILE = ["#007aff","#af52de","#ff9500","#34c759","#ff2d55","#30b0c7"];
+function logoHtml(company, big){
+  const domain = domainOf(company), cls = big ? "logo big" : "logo";
+  let data = domain ? lsGet("logo:" + domain) : null;
+  if (data && data.startsWith("none:") && Date.now() - Date.parse(data.slice(5)) > 7*864e5) data = null;
+  if (domain && !data) setTimeout(() => fetchLogo(domain), 0);
+  if (data && !data.startsWith("none") && /^[A-Za-z0-9+/=]+$/.test(data)) return `<img class="${cls}" alt="" src="data:image/png;base64,${data}">`;
+  const hue = TILE[[...String(company)].reduce((a,c) => a + c.charCodeAt(0), 0) % TILE.length];
+  return `<span class="${cls} letter" style="background:${hue}" aria-hidden="true">${esc(String(company).charAt(0).toUpperCase())}</span>`;
+}
+function renderLeft(){
+  const box = $("left");
+  if (!apps || !apps.rows){ setHtml(box, ""); return; }
+  const counts = {};
+  for (const x of apps.rows) if (x.bucket !== "ready") counts[x.company] = (counts[x.company] || 0) + 1;
+  const top = Object.entries(counts).sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const dream = lsGet("dream") || "";
+  const dreamCard = editing === "dream"
+    ? `<div class="dream"><p>Want the most</p><input type="text" id="dreamin" maxlength="40" value="${esc(dream)}" placeholder="Company name" aria-label="Company you want the most"><small>Press Return to save</small></div>`
+    : `<button type="button" class="dream" data-act="editdream"><p>Want the most</p>${dream ? logoHtml(dream, true) : `<span class="star" aria-hidden="true">★</span>`}<b>${esc(dream || "Pick one")}</b><small>${dream ? (counts[dream] ? `${counts[dream]} application${counts[dream] === 1 ? "" : "s"}` : "Not applied yet") : "Tap to choose"}</small></button>`;
+  const most = top[0] ? `<button type="button" class="most" data-act="company" data-key="${esc(top[0][0])}"><p>Applied to most</p>${logoHtml(top[0][0], true)}<b>${esc(top[0][0])}</b><small>${top[0][1]} applications</small></button>` : "";
+  setHtml(box, `<p class="label">Companies</p>${dreamCard}${most}
+    <div class="group">${top.slice(1, 11).map(([c, n]) => `<div class="co"><button type="button" class="coopen" data-act="company" data-key="${esc(c)}">${logoHtml(c)}<span>${esc(c)}</span><i>${n}</i></button><button type="button" class="costar ${c === dream ? "on" : ""}" data-act="star" data-key="${esc(c)}" aria-label="Want ${esc(c)} the most">★</button></div>`).join("")}</div>`);
+}
+let quote = null; // {day, q, a}
+async function loadQuote(){
+  const today = dayKey(Date.now());
+  try { const saved = JSON.parse(lsGet("quote") || "null"); if (saved && saved.day === today){ quote = saved; return; } } catch {}
+  if (!canChat() || access !== "granted" || (quote && quote.day === today)) return;
+  try {
+    const r = await desk.childProcess.exec("/usr/bin/curl -sf -m 15 https://zenquotes.io/api/today", {timeout: 20000});
+    const x = JSON.parse(r.stdout)[0];
+    if (x && x.q && x.a && x.a !== "zenquotes.io"){ quote = {day: today, q: String(x.q).slice(0, 240), a: String(x.a).slice(0, 60)}; lsSet("quote", JSON.stringify(quote)); render(); }
+  } catch {}
+}
+function renderWelcome(){
+  const name = lsGet("name") || USER_NAME;
+  setHtml($("welcome"), `${editing === "name"
+    ? `<input type="text" id="namein" maxlength="30" value="${esc(name)}" aria-label="Your name">`
+    : `<button type="button" class="hi" data-act="editname" title="Tap to change your name">Welcome${name ? ", " + esc(name) : ""}</button>`}
+    ${quote ? `<p class="quote">“${esc(quote.q)}”</p><p class="by">${esc(quote.a)} · <a href="https://zenquotes.io/" target="_blank" rel="noopener">ZenQuotes</a></p>` : ""}`);
+}
+function startEditing(what){
+  editing = what; render();
+  const i = $(what === "name" ? "namein" : "dreamin"); if (i){ i.focus(); i.select(); }
+}
+function finishEditing(save){
+  if (!editing) return;
+  const i = $(editing === "name" ? "namein" : "dreamin");
+  if (save && i) lsSet(editing, i.value.trim() || null);
+  editing = null; render();
+}
+document.addEventListener("keydown", ev => {
+  if (!editing || !ev.target || !/^(namein|dreamin)$/.test(ev.target.id)) return;
+  if (ev.key === "Enter"){ ev.preventDefault(); finishEditing(true); }
+  else if (ev.key === "Escape"){ ev.stopImmediatePropagation(); finishEditing(false); }
+}, true);
+document.addEventListener("focusout", ev => { if (ev.target && /^(namein|dreamin)$/.test(ev.target.id)) setTimeout(() => { if (document.activeElement !== ev.target) finishEditing(true); }, 0); });
+function renderSides(){ renderWelcome(); renderStreak(); renderWaiting(); renderLeft(); }
+// three columns need room: widen the app window once (resizing this way doesn't reload the page)
+function widenOnce(){
+  if (!desk || !desk.app || !desk.window || !desk.window.place || lsGet("widened") === "1" || window.innerWidth >= 1000) return;
+  desk.window.place({pin: "top_left", width: 1180, height: 880}).then(() => lsSet("widened", "1")).catch(() => {});
 }
 
 // --- rendering --------------------------------------------------------------
@@ -678,6 +901,7 @@ function render(){
 
   renderAccess();
   renderApps();
+  renderSides();
   const mode = setupMode();
   renderSetup(mode);
   if (mode === "full"){
@@ -1073,6 +1297,11 @@ document.addEventListener("click", async ev => {
     if (act === "tell") return tellLog(key, b.dataset.sid);
     if (act === "back") return closeRoutine();
     if (act === "stats"){ listScroll = window.scrollY; navigate("push", () => { current = null; statsView = {filter: key || null, all: false}; render(); window.scrollTo(0, 0); }); return; }
+    if (act === "company"){ listScroll = window.scrollY; navigate("push", () => { current = null; statsView = {company: key, all: false}; render(); window.scrollTo(0, 0); }); return; }
+    if (act === "month"){ showMonth = !showMonth; render(); return; }
+    if (act === "editname") return startEditing("name");
+    if (act === "editdream") return startEditing("dream");
+    if (act === "star"){ lsSet("dream", lsGet("dream") === key ? null : key); render(); return; }
     if (act === "statsall"){ if (statsView) statsView.all = true; render(); return; }
     if (act === "menu"){ menuOpen = !menuOpen; render(); if (menuOpen) anim(document.querySelector("#detail .menu"), [{opacity:0, transform:"translateY(-8px) scale(.97)"}, {opacity:1, transform:"none"}], 240); return; }
     if (act === "showall"){ showAll.add(key); render(); return; }
@@ -1400,6 +1629,7 @@ function drawIcon(){
     installState = "app";
     pollSoon();
     checkAccess();
+    widenOnce();
     desk.app.dock.setIcon(drawIcon()).catch(() => {});
     render();
     return;
