@@ -306,6 +306,35 @@ main.in-detail #left,main.in-detail #right{display:none}
 .wfoot{display:flex;justify-content:space-between;gap:8px}
 .wfoot button{background:none;border:0;color:#fff;font:600 11.5px var(--body);text-decoration:underline;cursor:pointer;padding:0}
 .waitcard small{font-size:12px}
+#outreach{display:flex;flex-direction:column;gap:10px}
+#outreach p{margin:0}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.person{background:var(--card);border-radius:16px;padding:13px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.ptop{display:flex;align-items:center;gap:10px}
+.avatar{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:700 15px var(--display);color:#fff;background:linear-gradient(135deg,#ff2d78,#ff9500)}
+.pwho{flex:1;min-width:0;display:flex;flex-direction:column}
+.pwho b{font-size:15px}
+.pwho small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wx.dim{background:var(--chip);color:var(--muted)}
+.prole{font-size:12.5px;color:var(--muted)}
+.pline{font-size:12.5px;line-height:1.4}
+.pline em{font-style:normal;font-weight:600}
+.check{font:600 11px var(--body);color:#8a5a00;background:#ffcc00;border-radius:999px;padding:1px 7px}
+.pacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.pbtn{font:600 12px var(--body);border:0;border-radius:999px;padding:7px 11px;background:var(--chip);color:var(--accent);cursor:pointer;text-decoration:none}
+.pbtn.main{background:#0a66c2;color:#fff}
+.pbtn:disabled{opacity:.6}
+.sechead{display:flex;align-items:baseline;gap:10px}
+.sechead .label{flex:1;margin:0}
+.foldbtn{font:600 12px var(--body);color:var(--accent);background:none;border:0;padding:2px 4px;cursor:pointer}
+.sk-head .foldbtn,.wtitle .foldbtn{color:#fff;opacity:.9;margin-left:auto}
+.wtitle{display:flex;align-items:center;gap:8px}
+.wtitle p{margin:0}
+#feedhead{margin-bottom:-8px}
+main.fold-feed #feed,main.fold-up #up{display:none}
+main.fold-outreach #outreach>:not(.sechead),main.fold-apps #apps>:not(.sechead),main.fold-companies #left>:not(.sechead){display:none}
+main.fold-waiting .waitcard>:not(.wtitle),main.fold-streak .streakcard>:not(.sk-head){display:none}
+main.fold-streak .sk-head,main.fold-waiting .wtitle{font-size:inherit}
 </style>
 
 <main>
@@ -328,12 +357,14 @@ main.in-detail #left,main.in-detail #right{display:none}
   <div id="notice"></div>
   <div id="access" hidden></div>
   <section class="setup" id="setup" hidden aria-live="polite"></section>
+  <div class="sechead" id="feedhead"></div>
   <section class="feed" id="feed" aria-live="polite"></section>
   <section id="detail" hidden></section>
+  <section id="outreach" hidden></section>
   <section id="apps" hidden></section>
 
   <section id="upwrap" hidden>
-    <p class="label">Coming up</p>
+    <div class="sechead" id="uphead"></div>
     <div class="up" id="up"></div>
   </section>
 
@@ -504,6 +535,7 @@ async function checkAccess(){
   if (st === "granted"){
     for (const [sid, msg] of chatError) if (msg === NO_ACCESS || msg === WINDOW_HIDDEN) chatError.delete(sid);
     loadApps();
+    loadOutreach();
     loadQuote().then(render);
   }
   if (changed) render();
@@ -623,6 +655,7 @@ async function refreshNow(){
   refreshing = true; render();
   await refresh();
   await loadApps(true);
+  await loadOutreach(true);
   refreshing = false; render();
 }
 document.addEventListener("input", ev => { const i = ev.target; if (i && i.dataset && i.dataset.draft) drafts.set(i.dataset.draft, i.value); });
@@ -730,12 +763,13 @@ function csvGrid(text){
 const csvCell = v => /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
 let logBusy = false, logNote = "";
 // match(rowObject) picks rows; change(rowObject) returns the fields to set. A dated backup is kept the first time each day.
-async function editLog(match, change, done){
-  if (logBusy || !APPLICATIONS_CSV || access !== "granted") return false;
+async function editLog(match, change, done, file){
+  file = file || APPLICATIONS_CSV;
+  if (logBusy || !file || access !== "granted") return false;
   logBusy = true; logNote = ""; render();
   let ok = false;
   try {
-    const text = await desk.fs.readFile(APPLICATIONS_CSV, "utf8");   // read fresh: routines also write this file
+    const text = await desk.fs.readFile(file, "utf8");   // read fresh: routines also write this file
     const bom = text.startsWith("﻿") ? "﻿" : "", eol = text.includes("\r\n") ? "\r\n" : "\n";
     const grid = csvGrid(bom ? text.slice(1) : text), head = grid[0].map(h => h.trim());
     let changed = 0;
@@ -745,13 +779,13 @@ async function editLog(match, change, done){
       for (const [k, v] of Object.entries(change(obj))){ const j = head.indexOf(k); if (j >= 0){ grid[i][j] = v; changed++; } }
     }
     if (!changed) throw new Error("that row wasn't found; the log may have changed. Refresh and try again");
-    const backup = APPLICATIONS_CSV.replace(/\.csv$/, `.backup-${dayKey(Date.now())}-feed.csv`);
-    if (!(await desk.fs.exists(backup))) await desk.fs.copyFile(APPLICATIONS_CSV, backup);
-    await desk.fs.writeFile(APPLICATIONS_CSV, bom + grid.map(r => r.map(csvCell).join(",")).join(eol) + (text.endsWith("\n") ? eol : ""), "utf8");
+    const backup = file.replace(/\.csv$/, `.backup-${dayKey(Date.now())}-feed.csv`);
+    if (!(await desk.fs.exists(backup))) await desk.fs.copyFile(file, backup);
+    await desk.fs.writeFile(file, bom + grid.map(r => r.map(csvCell).join(",")).join(eol) + (text.endsWith("\n") ? eol : ""), "utf8");
     ok = true; logNote = done || "Saved to your log.";
   } catch (e){ logNote = "Not saved: " + String(e && e.message || e).replace(/^\w+: /, "").slice(0, 140); }
   logBusy = false;
-  await loadApps(true); render();
+  await loadApps(true); await loadOutreach(true); render();
   return ok;
 }
 const noteOf = x => { const n = (x.needs_from_you || "").trim(); return n && n.toLowerCase() !== "none" ? n : ""; };
@@ -784,6 +818,85 @@ function dismiss(id){
   lastDismissed = id; clearTimeout(undoTimer); undoTimer = setTimeout(() => { lastDismissed = null; render(); }, 6000); render();
 }
 function undismiss(id){ const d = dismissed(); if (id) d.delete(id); else d.clear(); lsSet("dismissed", d.size ? JSON.stringify([...d]) : null); lastDismissed = null; render(); }
+const OUTREACH_CSV = APPLICATIONS_CSV ? APPLICATIONS_CSV.replace(/[^/]*$/, "outreach.csv") : "";
+const OUTREACH_MD = APPLICATIONS_CSV ? APPLICATIONS_CSV.replace(/[^/]*$/, "outreach_messages.md") : "";
+let outreach = null, outreachReadAt = 0;
+function parseOutreachMd(text){ // "### Company — Role" sections with "- Profile:", "- Why this person:", then fenced note and message blocks
+  const out = {};
+  for (const part of String(text || "").split(/\n(?=### )/)){
+    const url = (/^- Profile:\s*(\S+)/m.exec(part) || [])[1];
+    if (!url) continue;
+    const block = label => { const m = new RegExp("^" + label + "[^\\n]*:\\s*\\n+```[^\\n]*\\n([\\s\\S]*?)\\n```", "m").exec(part); return m ? m[1].trim() : ""; };
+    out[url.replace(/\/+$/, "")] = {note: block("Connection note"), message: block("Direct message"), why: ((/^- Why this person:\s*(.+)$/m.exec(part) || [])[1] || "").trim()};
+  }
+  return out;
+}
+async function loadOutreach(force){
+  if (!OUTREACH_CSV || !canChat() || access !== "granted" || (!force && Date.now() - outreachReadAt < 3e4)) return;
+  outreachReadAt = Date.now();
+  try {
+    if (!(await desk.fs.exists(OUTREACH_CSV))){ outreach = {rows: []}; render(); return; }
+    const rows = parseCsv(await desk.fs.readFile(OUTREACH_CSV, "utf8"));
+    const msgs = (await desk.fs.exists(OUTREACH_MD)) ? parseOutreachMd(await desk.fs.readFile(OUTREACH_MD, "utf8")) : {};
+    outreach = {rows: rows.filter(x => x.company && x.contact_name).map(x => ({...x, ...(msgs[String(x.profile_url || "").replace(/\/+$/, "")] || {})}))};
+  } catch (e){ outreach = {error: String(e && e.message || e).slice(0, 120)}; }
+  render();
+}
+const unsure = x => /not confirmed|could not be opened|none found/i.test((x.common_ground || "") + " " + (x.notes || ""));
+function markOutreach(url, status){
+  const today = dayKey(Date.now());
+  return editLog(x => (x.profile_url || "").replace(/\/+$/, "") === url.replace(/\/+$/, ""),
+    () => status === "sent" ? {status: "sent", sent_date: today} : {status}, status === "sent" ? "Marked sent. A follow-up is drafted after 7 days with no reply." : `Marked ${status}.`, OUTREACH_CSV)
+    .then(ok => { outreachNote = logNote; logNote = ""; render(); return ok; });
+}
+function renderOutreach(){
+  const box = $("outreach");
+  const show = !!OUTREACH_CSV && canChat() && !!outreach && !outreach.error && outreach.rows.length;
+  box.hidden = !show;
+  if (!show){ setHtml(box, ""); return; }
+  const hide = dismissed();
+  const todo = outreach.rows.filter(x => /drafted/.test(x.status) && !hide.has("out|" + x.profile_url));
+  const sent = outreach.rows.filter(x => x.status === "sent").length, replied = outreach.rows.filter(x => x.status === "replied").length;
+  const card = x => {
+    const url = safeUrl(x.profile_url), first = String(x.contact_name).split(" ")[0];
+    const common = String(x.common_ground || "").replace(/^(LIKELY, NOT CONFIRMED|none found — work-based)\s*[-—.:]*\s*/i, "");
+    const follow = x.status === "follow_up_drafted";
+    return `<div class="person">
+      <div class="ptop"><span class="avatar" aria-hidden="true">${esc(String(x.contact_name).split(" ").map(w => w[0]).slice(0,2).join(""))}</span>
+        <div class="pwho"><b>${esc(x.contact_name)}</b><small>${esc(x.contact_title || "")}${x.contact_title ? " · " : ""}${esc(x.company)}</small></div>
+        ${logoHtml(x.company)}<button type="button" class="wx dim" data-act="dismiss" data-key="${esc("out|" + x.profile_url)}" aria-label="Dismiss ${esc(x.contact_name)}">✕</button></div>
+      <p class="prole">For: ${esc(x.role || "")}${follow ? ` · <b>follow-up ready</b>` : ""}</p>
+      ${x.why ? `<p class="pline"><em>Why ${esc(first)}:</em> ${esc(x.why)}</p>` : ""}
+      ${common ? `<p class="pline"><em>In common:</em> ${unsure(x) ? `<span class="check">Check first</span> ` : ""}${esc(common.slice(0, 220))}${common.length > 220 ? "…" : ""}</p>` : ""}
+      <div class="pacts">
+        ${url && x.note ? `<a class="pbtn main" href="${esc(url)}" target="_blank" rel="noopener" data-outcopy="${esc(x.note)}">Copy note &amp; open profile</a>` : url ? `<a class="pbtn main" href="${esc(url)}" target="_blank" rel="noopener">Open profile</a>` : ""}
+        ${x.message ? `<button type="button" class="pbtn" data-act="copymsg" data-msg="${esc(x.message)}">Copy message</button>` : ""}
+        ${url ? `<button type="button" class="pbtn" data-act="outsent" data-key="${esc(x.profile_url)}" ${logBusy ? "disabled" : ""}>Mark sent</button>` : ""}
+      </div>
+    </div>`;
+  };
+  setHtml(box, `<div class="sechead"><p class="label">Outreach</p><span class="sm">${sent} sent · ${replied} replied</span>${foldBtn("outreach", "outreach")}</div>
+    ${todo.length ? `<div class="people">${todo.map(card).join("")}</div>` : `<div class="note"><p>No messages waiting. New ones arrive after Monday's run.</p></div>`}
+    ${outreachNote ? `<p class="sm">${esc(outreachNote)}</p>` : ""}`);
+}
+let outreachNote = "";
+document.addEventListener("click", ev => { // copy first, then the link opens the profile in the browser
+  const a = ev.target.closest && ev.target.closest("a[data-outcopy]");
+  if (!a) return;
+  try { navigator.clipboard.writeText(a.dataset.outcopy).catch(() => {}); } catch {}
+  outreachNote = "Note copied. Paste it into LinkedIn's “Add a note” box when you connect.";
+  setTimeout(render, 0);
+}, true);
+// any section can be folded away; the choice is kept on this computer
+const FOLDS = ["feed","outreach","apps","up","companies","waiting","streak"];
+const isFolded = name => lsGet("fold:" + name) === "1";
+const foldBtn = (name, what) => `<button type="button" class="foldbtn" data-act="fold" data-key="${name}" aria-expanded="${!isFolded(name)}" aria-label="${isFolded(name) ? "Show" : "Hide"} ${what}">${isFolded(name) ? "Show" : "Hide"}</button>`;
+function applyFolds(){
+  const m = document.querySelector("main");
+  for (const n of FOLDS) m.classList.toggle("fold-" + n, isFolded(n));
+  setHtml($("feedhead"), `<p class="label">Routines</p>${foldBtn("feed", "routines")}`);
+  setHtml($("uphead"), `<p class="label">Coming up</p>${foldBtn("up", "coming up")}`);
+}
 const countOf = (rows, key) => rows.filter(x => x.bucket === key).length;
 function renderApps(){
   const box = $("apps"), show = !!APPLICATIONS_CSV && canChat() && !!apps;
@@ -801,7 +914,7 @@ function renderApps(){
   const byCompany = {}; positive.forEach(x => byCompany[x.company] = (byCompany[x.company] || 0) + 1);
   const top = Math.max(0, ...Object.values(byCompany));
   const caution = positive.length < 15 ? `Too early to rank: only ${positive.length} positive repl${positive.length === 1 ? "y" : "ies"} so far${top > 1 && top * 2 >= positive.length ? `, ${top === positive.length ? "all" : top} of them from one company` : ""}.` : "";
-  setHtml(box, `<p class="label">Applications</p>
+  setHtml(box, `<div class="sechead"><p class="label">Applications</p>${foldBtn("apps", "applications")}</div>
     <div class="overview">
       <p><b>${total}</b> sent</p>
       <div class="bar" aria-hidden="true"><span style="width:${pct(waiting)}%;background:var(--idle)"></span><span style="width:${pct(rejected)}%;background:var(--bad)"></span><span style="width:${pct(oa)}%;background:var(--green)"></span><span style="width:${pct(interviews)}%;background:var(--violet)"></span></div>
@@ -868,7 +981,7 @@ function renderStreak(){
     cells.push(`<span class="day ${cls}" title="${k}${used ? " · opened" : ""}${app ? " · applied" : ""}">${used ? "✓" : d.getDate()}${app ? "<i></i>" : ""}</span>`);
   }
   setHtml($("streak"), `<div class="streakcard">
-    <div class="sk-head"><span class="flame" aria-hidden="true">🔥</span><b>${n} day streak</b></div>
+    <div class="sk-head"><span class="flame" aria-hidden="true">🔥</span><b>${n} day streak</b>${foldBtn("streak", "calendar")}</div>
     <p class="sk-month">${monthLabel}</p>
     <div class="cal">${["M","T","W","T","F","S","S"].map(x => `<em>${x}</em>`).join("")}${cells.join("")}</div>
     <div class="sk-foot"><span>✓ opened · • applied</span><button type="button" data-act="month">${showMonth ? "This week" : "Show weeks"}</button></div>
@@ -913,7 +1026,7 @@ function renderWaiting(){
     else acts = `<a class="fixbtn" href="${esc(inviteSearch(i.company, i.kind))}" target="_blank" rel="noopener">Open invite email</a><button type="button" class="fixbtn" data-act="fixoa" data-key="${k(i.company)}" data-kind="${i.kind}" data-how="done" ${busy}>Done ✓</button>`;
     return `<div class="witem"><div class="wtop"><button type="button" class="waitrow" data-act="company" data-key="${k(i.company)}">${logoHtml(i.company)}<span><b>${esc(i.company)}</b><small>${esc(sub)}</small></span></button><button type="button" class="wx" data-act="dismiss" data-key="${k(i.id)}" aria-label="Dismiss ${esc(i.company)}">✕</button></div><div class="wacts">${acts}</div></div>`;
   };
-  setHtml($("waiting"), `<div class="waitcard"><p>Waiting on you</p>
+  setHtml($("waiting"), `<div class="waitcard"><div class="wtitle"><p>Waiting on you${isFolded("waiting") ? ` (${w.items.length + (w.ready ? 1 : 0)})` : ""}</p>${foldBtn("waiting", "waiting on you")}</div>
     ${w.items.map(item).join("")}
     ${w.ready ? `<div class="wtop"><button type="button" class="waitpill" data-act="stats" data-key="ready">${w.ready} filled forms to check or submit · Review ›</button><button type="button" class="wx" data-act="dismiss" data-key="${k(w.readyId)}" aria-label="Dismiss filled forms">✕</button></div>` : ""}
     ${!w.items.length && !w.ready ? `<small>All clear.</small>` : ""}
@@ -959,7 +1072,7 @@ function renderLeft(){
     ? `<div class="dream"><p>Want the most</p><input type="text" id="dreamin" maxlength="40" value="${esc(dream)}" placeholder="Company name" aria-label="Company you want the most"><small>Press Return to save</small></div>`
     : `<button type="button" class="dream" data-act="editdream"><p>Want the most</p>${dream ? logoHtml(dream, true) : `<span class="star" aria-hidden="true">★</span>`}<b>${esc(dream || "Pick one")}</b><small>${dream ? (counts[dream] ? `${counts[dream]} application${counts[dream] === 1 ? "" : "s"}` : "Not applied yet") : "Tap to choose"}</small></button>`;
   const most = top[0] ? `<button type="button" class="most" data-act="company" data-key="${esc(top[0][0])}"><p>Applied to most</p>${logoHtml(top[0][0], true)}<b>${esc(top[0][0])}</b><small>${top[0][1]} applications</small></button>` : "";
-  setHtml(box, `<p class="label">Companies</p>${dreamCard}${most}
+  setHtml(box, `<div class="sechead"><p class="label">Companies</p>${foldBtn("companies", "companies")}</div>${dreamCard}${most}
     <div class="group">${top.slice(1, 11).map(([c, n]) => `<div class="co"><button type="button" class="coopen" data-act="company" data-key="${esc(c)}">${logoHtml(c)}<span>${esc(c)}</span><i>${n}</i></button><button type="button" class="costar ${c === dream ? "on" : ""}" data-act="star" data-key="${esc(c)}" aria-label="Want ${esc(c)} the most">★</button></div>`).join("")}</div>`);
 }
 let quote = null; // {day, q, a}
@@ -1012,7 +1125,9 @@ function render(){
   renderManage();
 
   renderAccess();
+  applyFolds();
   renderApps();
+  renderOutreach();
   renderSides();
   const mode = setupMode();
   renderSetup(mode);
@@ -1032,16 +1147,18 @@ function render(){
     const e = f ? entries.get(f.id) : null;
     const reportedAt = e && !e.error ? (Date.parse(e.finished_at) || Date.parse(f.createdTime)) : (f ? Date.parse(f.createdTime) : null);
     const reportedToday = reportedAt && sameLocalDay(reportedAt, now);
+    const pastSlots = slots(r, now - 7*864e5, 8).filter(t => t <= now), lastSlot = pastSlots[pastSlots.length-1] || 0;
+    const sinceLastRun = !reportedToday && reportedAt && r.days.length < 7 && reportedAt >= lastSlot - 6*36e5 && now - reportedAt < 8*864e5;
     const dueEarlierToday = todaySlots.some(t => t < now - 3*36e5);
     const firstDue = configCreated(r.key); // don't flag runs that were due before the routine was added
-    if (reportedToday) today.push({r, f, e, status: (e && !e.error && STATUS_LABEL[e.status]) ? e.status : "worked"});
+    if (reportedToday || sinceLastRun) today.push({r, f, e, older: !reportedToday, status: (e && !e.error && STATUS_LABEL[e.status]) ? e.status : "worked"});
     else if (dueEarlierToday && lastFetch && todaySlots.some(t => t < now - 3*36e5 && t > firstDue)) today.push({r, f:null, e:null, status:"missed"});
     if (next && (!reportedToday || todaySlots.some(t => t > now))) coming.push({r, next});
   }
 
-  const scheduledToday = routines.filter(r => slots(r, now, 1).some(t => sameLocalDay(t, now)) || today.some(x => x.r === r)).length;
-  const done = today.filter(x => x.status !== "missed").length;
-  const bad = today.filter(x => x.status === "failed" || x.status === "missed").length;
+  const scheduledToday = routines.filter(r => slots(r, now, 1).some(t => sameLocalDay(t, now)) || today.some(x => x.r === r && !x.older)).length;
+  const done = today.filter(x => x.status !== "missed" && !x.older).length;
+  const bad = today.filter(x => (x.status === "failed" || x.status === "missed") && !x.older).length;
   ring(done, scheduledToday, bad > 0);
   appBadge(bad);
   if (!lastFetch && !problem) $("summary").textContent = "Loading today's results…";
@@ -1063,7 +1180,7 @@ function render(){
     setHtml($("feed"), lastFetch ? `<div class="note"><p>${files.length ? "Nothing has reported yet today." : "No results yet. Each routine appears here after its next run."} Upcoming runs are listed below.</p></div>` : "");
   } else {
     const order = {failed:0, missed:1, worked:2, nothing_new:3};
-    today.sort((a,b) => order[a.status]-order[b.status]);
+    today.sort((a,b) => (a.older - b.older) || order[a.status]-order[b.status]);
     setHtml($("feed"), `<div class="group">${today.map(rowHtml).join("")}</div>`);
   }
   $("upwrap").hidden = !coming.length;
@@ -1188,7 +1305,8 @@ function viewOf(x){
   const {r, f, e, status} = x;
   const ok = e && !e.error;
   const headline = status === "missed" ? `${r.name} hasn't reported today` : ok ? (e.headline || r.name) : (e && e.error ? "Result file couldn't be read" : "Loading…");
-  const when = ok && e.finished_at ? fmtTime(Date.parse(e.finished_at)) : f ? fmtTime(Date.parse(f.createdTime)) : "";
+  const at = ok && e.finished_at ? Date.parse(e.finished_at) : f ? Date.parse(f.createdTime) : 0;
+  const when = !at ? "" : x.older ? fmtWhen(at) : fmtTime(at);
   // If the run reported its own conversation link, messages and the run button go to that run.
   const runUrl = ok ? ([e.run_url].concat((Array.isArray(e.links) ? e.links : []).map(l => l && l.url)).find(u => typeof u === "string" && RUN_RE.test(u)) || null) : null;
   const sid = runUrl ? RUN_RE.exec(runUrl)[1] : null;
@@ -1413,8 +1531,14 @@ document.addEventListener("click", async ev => {
     if (act === "fixoa") return fixOA(key, b.dataset.kind, b.dataset.how);
     if (act === "fixform") return fixForm(key, b.dataset.url, b.dataset.how);
     if (act === "fixnote") return fixNote(key);
+    if (act === "outsent"){ outreachNote = ""; return markOutreach(key, "sent"); }
+    if (act === "copymsg"){
+      try { navigator.clipboard.writeText(b.dataset.msg).then(() => { outreachNote = "Message copied. Send it once they accept your connection."; render(); }, () => {}); } catch {}
+      return;
+    }
     if (act === "dismiss") return dismiss(key);
     if (act === "undismiss") return undismiss(key);
+    if (act === "fold"){ lsSet("fold:" + key, isFolded(key) ? null : "1"); render(); return; }
     if (act === "month"){ showMonth = !showMonth; render(); return; }
     if (act === "editname") return startEditing("name");
     if (act === "editdream") return startEditing("dream");
