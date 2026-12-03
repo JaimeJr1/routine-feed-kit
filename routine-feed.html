@@ -196,6 +196,26 @@ button.row.stat{padding:12px 0}
 .rl{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .rl span+span{color:var(--muted)}
 .roles i{display:block;height:6px;border-radius:3px;background:var(--accent);margin-top:5px}
+/* motion */
+.chat{overflow:hidden}
+.ring circle{transition:stroke-dasharray .6s cubic-bezier(.32,.72,0,1)}
+button,.btn,.cta,.links a{-webkit-tap-highlight-color:transparent}
+.btn,.cta,.sendbtn,.textbtn,.links a,.showall,.tickdone,.job input{transition:transform .16s cubic-bezier(.32,.72,0,1),background-color .2s,opacity .2s}
+.btn:active,.cta:active:not(:disabled),.sendbtn:active,.links a:active,.tickdone:active,.job input:active{transform:scale(.94)}
+.textbtn:active,.showall:active{opacity:.45}
+button.row,.job a{transition:background-color .35s}
+button.row:active,.job a:active{background:var(--chip);transition:none}
+.card:active{transform:none}
+::view-transition-old(root),::view-transition-new(root){mix-blend-mode:normal;animation-duration:.38s;animation-timing-function:cubic-bezier(.32,.72,0,1);animation-fill-mode:both}
+html[data-nav="push"]::view-transition-old(root){animation-name:to-left}
+html[data-nav="push"]::view-transition-new(root){animation-name:from-right}
+html[data-nav="pop"]::view-transition-old(root){animation-name:to-right;z-index:2}
+html[data-nav="pop"]::view-transition-new(root){animation-name:from-left;z-index:1}
+@keyframes from-right{from{transform:translateX(100%)}}
+@keyframes to-left{to{transform:translateX(-26%);filter:brightness(.7)}}
+@keyframes to-right{to{transform:translateX(100%)}}
+@keyframes from-left{from{transform:translateX(-26%);filter:brightness(.7)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 
 <main>
@@ -395,7 +415,7 @@ async function checkAccess(){
 function renderAccess(){
   const box = $("access"), need = canChat() && (access === "prompt" || access === "denied");
   box.hidden = !need;
-  box.innerHTML = need ? `<div class="note"><p><b>Messaging is off.</b> In the menu bar, choose Routine Feed, then Permissions, and turn on full access. It lets the page run programs and change files on this Mac.</p></div>` : "";
+  setHtml(box, need ? `<div class="note"><p><b>Messaging is off.</b> In the menu bar, choose Routine Feed, then Permissions, and turn on full access. It lets the page run programs and change files on this Mac.</p></div>` : "");
 }
 window.addEventListener("focus", () => checkAccess());
 async function openChrome(){
@@ -457,7 +477,9 @@ async function tellLog(fileId, sid){
 }
 function markApplied(fileId, sid, nums){
   const done = numsIn("applied", fileId); nums.forEach(n => done.add(n)); saveNums("applied", fileId, done);
-  confirmAll = null; render(); tellLog(fileId, sid);
+  confirmAll = null; render();
+  tellLog(fileId, sid); // redraws once more, so animate after it
+  for (const n of nums){ const t = document.querySelector(`.tickdone[data-n="${n}"]`); if (t){ pop(t); pop(t.parentElement.querySelector(".applied")); } }
 }
 function unmarkApplied(fileId, sid, n){
   const done = numsIn("applied", fileId); done.delete(n); saveNums("applied", fileId, done);
@@ -490,7 +512,7 @@ function chatHtml(sid){
   if (newestReply(sid)) lsSet("read:" + sid, String(newestReply(sid)));
   return `<div class="chat">
     <button type="button" class="chatbar" data-act="chatmin" aria-expanded="true" aria-label="Minimize chat"><b>Chat</b><span></span><em aria-hidden="true">⌄</em></button>
-    ${list.length || wait ? `<div class="msgs" id="msgs">${list.map(m => `<p class="bubble ${m.me ? "me" : "them"}">${esc(m.text)}</p>`).join("")}${wait ? `<p class="sm">${esc(wait)}</p>` : ""}</div>` : ""}
+    ${list.length || wait ? `<div class="msgs" id="msgs">${list.map(m => `<p class="bubble ${m.me ? "me" : "them"}" data-id="${m.me ? "m" : "t"}${m.t}">${esc(m.text)}</p>`).join("")}${wait ? `<p class="sm">${esc(wait)}</p>` : ""}</div>` : ""}
     ${err}${perms}
     <div class="composer">
       <input type="text" data-draft="${sid}" aria-label="Message Claude" placeholder="Message Claude" maxlength="2000" value="${esc(drafts.get(sid) || "")}" autocomplete="off">
@@ -512,13 +534,39 @@ document.addEventListener("keydown", ev => {
   const i = ev.target;
   if (ev.key === "Enter" && !ev.isComposing && i && i.dataset && i.dataset.draft){ ev.preventDefault(); sendToRun(i.dataset.draft, i.value); }
 });
+// Redraws happen often as data arrives. Leaving unchanged parts alone stops flicker and lost scroll positions.
+const drawn = new WeakMap();
+function setHtml(el, html){ if (drawn.get(el) === html) return false; drawn.set(el, html); el.innerHTML = html; return true; }
+const EASE = "cubic-bezier(.32,.72,0,1)";
+const calm = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+function anim(el, frames, ms){ if (el && el.animate && !calm()) el.animate(frames, {duration:ms, easing:EASE}); }
+const pop = el => anim(el, [{transform:"scale(.6)"}, {transform:"scale(1.14)", offset:.6}, {transform:"scale(1)"}], 320);
+let seenBubbles = null; // bubbles already on screen; null right after a screen opens, so old messages don't animate
+function popNewBubbles(){
+  const now = new Set();
+  for (const b of document.querySelectorAll("#detail .bubble")){
+    const id = b.dataset.id; now.add(id);
+    if (seenBubbles && !seenBubbles.has(id)) anim(b, [{opacity:0, transform:"translateY(10px) scale(.94)"}, {opacity:1, transform:"none"}], 340);
+  }
+  seenBubbles = now;
+}
+// iPhone-style push and pop between the Today list and a screen
+function navigate(direction, update){
+  if (!document.startViewTransition || calm()){ update(); return; }
+  document.documentElement.dataset.nav = direction;
+  const move = document.startViewTransition(update);
+  move.ready.catch(() => {}); // rejects when a newer tap skips this animation; the screen still changes
+  move.finished.finally(() => { delete document.documentElement.dataset.nav; });
+}
 // the screen is redrawn as data arrives, so keep the cursor in the message box and the chat's scroll position
 function drawDetail(html){
+  if (drawn.get($("detail")) === html) return;
   const a = document.activeElement, sid = a && a.dataset ? a.dataset.draft : null;
   const from = sid ? a.selectionStart : 0, to = sid ? a.selectionEnd : 0;
   const old = $("msgs"), atEnd = !old || old.scrollHeight - old.scrollTop - old.clientHeight < 30, top = old ? old.scrollTop : 0;
-  $("detail").innerHTML = html;
+  setHtml($("detail"), html);
   const m = $("msgs"); if (m) m.scrollTop = atEnd ? m.scrollHeight : top;
+  popNewBubbles();
   if (!sid) return;
   const n = document.querySelector(`input[data-draft="${sid}"]`);
   if (n){ n.focus({preventScroll:true}); try { n.setSelectionRange(from, to); } catch {} }
@@ -573,10 +621,10 @@ const countOf = (rows, key) => rows.filter(x => x.bucket === key).length;
 function renderApps(){
   const box = $("apps"), show = !!APPLICATIONS_CSV && canChat() && !!apps;
   box.hidden = !show;
-  if (!show){ box.innerHTML = ""; return; }
-  if (apps.error){ box.innerHTML = `<p class="label">Applications</p><div class="note"><p>Couldn't read your application log (${esc(apps.error)}).</p></div>`; return; }
-  box.innerHTML = `<div class="sechead"><p class="label">Applications</p><button type="button" class="textbtn" data-act="stats">See stats</button></div>
-    <div class="group">${BUCKETS.map(([key, name, color]) => `<button type="button" class="row stat" data-act="stats" data-key="${key}"><i class="swatch" style="background:${color}"></i><span class="txt">${name}</span><span class="count">${countOf(apps.rows, key)}</span><em class="chev" aria-hidden="true">›</em></button>`).join("")}</div>`;
+  if (!show){ setHtml(box, ""); return; }
+  if (apps.error){ setHtml(box, `<p class="label">Applications</p><div class="note"><p>Couldn't read your application log (${esc(apps.error)}).</p></div>`); return; }
+  setHtml(box, `<div class="sechead"><p class="label">Applications</p><button type="button" class="textbtn" data-act="stats">See stats</button></div>
+    <div class="group">${BUCKETS.map(([key, name, color]) => `<button type="button" class="row stat" data-act="stats" data-key="${key}"><i class="swatch" style="background:${color}"></i><span class="txt">${name}</span><span class="count">${countOf(apps.rows, key)}</span><em class="chev" aria-hidden="true">›</em></button>`).join("")}</div>`);
 }
 function statsHtml(){
   const rows = apps.rows, sent = rows.filter(x => x.bucket !== "ready"), total = sent.length;
@@ -630,7 +678,7 @@ function render(){
     current = null; statsView = null; showScreen(false);
     ring(0,0,false);
     $("summary").textContent = "Let's set up your feed.";
-    $("feed").innerHTML = ""; $("upwrap").hidden = true; appBadge(0); footer(); return;
+    setHtml($("feed"), ""); $("upwrap").hidden = true; appBadge(0); footer(); return;
   }
 
   const today = [], coming = [];
@@ -670,15 +718,15 @@ function render(){
   if (stats) drawDetail(statsHtml());
   else if (shown) drawDetail(detailHtml(shown));
   if (!today.length){
-    $("feed").innerHTML = lastFetch ? `<div class="note"><p>${files.length ? "Nothing has reported yet today." : "No results yet. Each routine appears here after its next run."} Upcoming runs are listed below.</p></div>` : "";
+    setHtml($("feed"), lastFetch ? `<div class="note"><p>${files.length ? "Nothing has reported yet today." : "No results yet. Each routine appears here after its next run."} Upcoming runs are listed below.</p></div>` : "");
   } else {
     const order = {failed:0, missed:1, worked:2, nothing_new:3};
     today.sort((a,b) => order[a.status]-order[b.status]);
-    $("feed").innerHTML = `<div class="group">${today.map(rowHtml).join("")}</div>`;
+    setHtml($("feed"), `<div class="group">${today.map(rowHtml).join("")}</div>`);
   }
   $("upwrap").hidden = !coming.length;
-  $("up").innerHTML = coming.sort((a,b)=>a.next-b.next).map(c =>
-    `<div class="u"><span style="color:var(--${c.r.tint})">${esc(c.r.name)}</span><b>${esc(fmtWhen(c.next))}</b></div>`).join("");
+  setHtml($("up"), coming.sort((a,b)=>a.next-b.next).map(c =>
+    `<div class="u"><span style="color:var(--${c.r.tint})">${esc(c.r.name)}</span><b>${esc(fmtWhen(c.next))}</b></div>`).join(""));
   footer();
 }
 function configCreated(key){
@@ -981,6 +1029,7 @@ document.addEventListener("change", ev => {
   if (!c) return;
   const id = c.dataset.file, set = picksFor(id), n = Number(c.dataset.pick);
   c.checked ? set.add(n) : set.delete(n); savePicks(id, set); render();
+  if (set.has(n)) pop(document.querySelector(`input[data-pick="${n}"]`));
 });
 document.addEventListener("click", async ev => {
   const a = ev.target.closest && ev.target.closest("button[data-app]");
@@ -1017,11 +1066,17 @@ document.addEventListener("click", async ev => {
     if (act === "unapply") return unmarkApplied(key, b.dataset.sid, Number(b.dataset.n));
     if (act === "tell") return tellLog(key, b.dataset.sid);
     if (act === "back") return closeRoutine();
-    if (act === "stats"){ listScroll = window.scrollY; current = null; statsView = {filter: key || null, all: false}; render(); window.scrollTo(0, 0); return; }
+    if (act === "stats"){ listScroll = window.scrollY; navigate("push", () => { current = null; statsView = {filter: key || null, all: false}; render(); window.scrollTo(0, 0); }); return; }
     if (act === "statsall"){ if (statsView) statsView.all = true; render(); return; }
-    if (act === "menu"){ menuOpen = !menuOpen; render(); return; }
+    if (act === "menu"){ menuOpen = !menuOpen; render(); if (menuOpen) anim(document.querySelector("#detail .menu"), [{opacity:0, transform:"translateY(-8px) scale(.97)"}, {opacity:1, transform:"none"}], 240); return; }
     if (act === "showall"){ showAll.add(key); render(); return; }
-    if (act === "chatmin"){ lsSet("chatMin", chatMin() ? null : "1"); render(); return; }
+    if (act === "chatmin"){
+      const was = document.querySelector("#detail .chat"), from = was ? was.offsetHeight : 0;
+      lsSet("chatMin", chatMin() ? null : "1"); seenBubbles = null; render();
+      const now = document.querySelector("#detail .chat");
+      if (now && from) anim(now, [{height:from + "px"}, {height:now.offsetHeight + "px"}], 320);
+      return;
+    }
     if (act === "send") return sendToRun(key, drafts.get(key));
     if (act === "sendpicks") return sendToRun(key, b.dataset.msg, {chrome:OPEN_CHROME_ON_PICKS});
     if (act === "perms"){ // must be called straight from the click
@@ -1065,11 +1120,14 @@ document.addEventListener("click", async ev => {
   if (row && row.dataset.open) openRoutine(row.dataset.open);
 });
 function openRoutine(key){
-  listScroll = window.scrollY; current = key; menuOpen = false; manageOpen = false; formState = null;
-  loadHistory(key); render(); window.scrollTo(0, 0);
-  const m = $("msgs"); if (m) m.scrollTop = m.scrollHeight;
+  listScroll = window.scrollY;
+  navigate("push", () => {
+    current = key; menuOpen = false; manageOpen = false; formState = null; seenBubbles = null;
+    loadHistory(key); render(); window.scrollTo(0, 0);
+    const m = $("msgs"); if (m) m.scrollTop = m.scrollHeight;
+  });
 }
-function closeRoutine(){ current = null; statsView = null; menuOpen = false; render(); window.scrollTo(0, listScroll); }
+function closeRoutine(){ navigate("pop", () => { current = null; statsView = null; menuOpen = false; render(); window.scrollTo(0, listScroll); }); }
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && (current || statsView)) closeRoutine(); });
 $("managebtn").addEventListener("click", () => { manageOpen = !manageOpen; formState = null; render(); if (manageOpen) $("manage").scrollIntoView({behavior:"smooth", block:"start"}); });
 
