@@ -1,27 +1,25 @@
 <title>Routine Feed</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
 <style>
-/* Layout: one narrow column — greeting + ring, today's output cards, a quiet "coming up" strip, a tucked-away "manage routines" panel. */
+/* Layout: one narrow column — a Today list, and one screen per routine with its chat pinned at the bottom. */
 :root{
-  --bg:#f5f6f8; --card:#ffffff; --fg:#1b1d22; --muted:#5e6470; --faint:#8b919c; --line:#e3e6eb; --chip:#eef0f4;
-  --ok:#1f8a5b; --ok-bg:#e3f4ec; --warn:#a86a00; --warn-bg:#fbf0d9; --bad:#c23b3b; --bad-bg:#fbe5e5; --idle:#7a808b;
-  --violet:#6b4fd1; --violet-bg:#ece8fb; --blue:#2867c5; --blue-bg:#e3eefb; --green:#1f8a5b; --green-bg:#e3f4ec;
-  --amber:#a86a00; --amber-bg:#fbf0d9; --pink:#b23a78; --pink-bg:#f9e6f0; --teal:#0f7c86; --teal-bg:#dff3f4;
-  --display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif; --body:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
+  --bg:#f2f2f7; --card:#ffffff; --fg:#000000; --muted:#6c6c70; --faint:#8e8e93; --line:rgba(60,60,67,.18); --chip:#efeff4; --accent:#007aff;
+  --ok:#248a3d; --ok-bg:rgba(52,199,89,.16); --warn:#b25000; --warn-bg:rgba(255,149,0,.16); --bad:#d70015; --bad-bg:rgba(255,59,48,.14); --idle:#8e8e93;
+  --violet:#af52de; --violet-bg:rgba(175,82,222,.14); --blue:#007aff; --blue-bg:rgba(0,122,255,.12); --green:#34c759; --green-bg:rgba(52,199,89,.14);
+  --amber:#ff9500; --amber-bg:rgba(255,149,0,.14); --pink:#ff2d55; --pink-bg:rgba(255,45,85,.12); --teal:#30b0c7; --teal-bg:rgba(48,176,199,.14);
+  --body:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif; --display:-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#121418; --card:#1b1e24; --fg:#eceef2; --muted:#a3a9b4; --faint:#7d8390; --line:#2b2f37; --chip:#252932;
-  --ok:#4fcf93; --ok-bg:#16302a; --warn:#f0b54a; --warn-bg:#33291a; --bad:#f08080; --bad-bg:#3a1f22; --idle:#8b919c;
-  --violet:#ab98ff; --violet-bg:#2a2445; --blue:#79aef5; --blue-bg:#1c2a40; --green:#4fcf93; --green-bg:#16302a;
-  --amber:#f0b54a; --amber-bg:#33291a; --pink:#f08fc0; --pink-bg:#3a1f30; --teal:#5fd0d8; --teal-bg:#173236; color-scheme:dark}}
+  --bg:#000000; --card:#1c1c1e; --fg:#ffffff; --muted:#98989f; --faint:#6e6e73; --line:rgba(84,84,88,.6); --chip:#2c2c2e; --accent:#0a84ff;
+  --ok:#30d158; --ok-bg:rgba(48,209,88,.18); --warn:#ff9f0a; --warn-bg:rgba(255,159,10,.18); --bad:#ff453a; --bad-bg:rgba(255,69,58,.18); --idle:#98989f;
+  --violet:#bf5af2; --violet-bg:rgba(191,90,242,.18); --blue:#0a84ff; --blue-bg:rgba(10,132,255,.18); --green:#30d158; --green-bg:rgba(48,209,88,.18);
+  --amber:#ff9f0a; --amber-bg:rgba(255,159,10,.18); --pink:#ff375f; --pink-bg:rgba(255,55,95,.18); --teal:#40c8e0; --teal-bg:rgba(64,200,224,.18); color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#121418; --card:#1b1e24; --fg:#eceef2; --muted:#a3a9b4; --faint:#7d8390; --line:#2b2f37; --chip:#252932;
-  --ok:#4fcf93; --ok-bg:#16302a; --warn:#f0b54a; --warn-bg:#33291a; --bad:#f08080; --bad-bg:#3a1f22; --idle:#8b919c;
-  --violet:#ab98ff; --violet-bg:#2a2445; --blue:#79aef5; --blue-bg:#1c2a40; --green:#4fcf93; --green-bg:#16302a;
-  --amber:#f0b54a; --amber-bg:#33291a; --pink:#f08fc0; --pink-bg:#3a1f30; --teal:#5fd0d8; --teal-bg:#173236; color-scheme:dark}
+  --bg:#000000; --card:#1c1c1e; --fg:#ffffff; --muted:#98989f; --faint:#6e6e73; --line:rgba(84,84,88,.6); --chip:#2c2c2e; --accent:#0a84ff;
+  --ok:#30d158; --ok-bg:rgba(48,209,88,.18); --warn:#ff9f0a; --warn-bg:rgba(255,159,10,.18); --bad:#ff453a; --bad-bg:rgba(255,69,58,.18); --idle:#98989f;
+  --violet:#bf5af2; --violet-bg:rgba(191,90,242,.18); --blue:#0a84ff; --blue-bg:rgba(10,132,255,.18); --green:#30d158; --green-bg:rgba(48,209,88,.18);
+  --amber:#ff9f0a; --amber-bg:rgba(255,159,10,.18); --pink:#ff375f; --pink-bg:rgba(255,55,95,.18); --teal:#40c8e0; --teal-bg:rgba(64,200,224,.18); color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 main{max-width:640px;margin:0 auto;padding-block:28px 48px;display:flex;flex-direction:column;gap:22px}
@@ -32,10 +30,6 @@ h2{font:600 18px/1.3 var(--display);margin:0}
 .ring{flex:none}
 .ring text{font:600 18px var(--display);fill:var(--fg)}
 .feed{display:flex;flex-direction:column;gap:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit;display:block}
-.card:hover{border-color:var(--faint)}
-.card:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-.ch{display:flex;align-items:flex-start;gap:12px}
 .ico{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none}
 .ico svg{width:22px;height:22px}
 .txt{min-width:0;flex:1}
@@ -44,10 +38,7 @@ h2{font:600 18px/1.3 var(--display);margin:0}
 .st{font-size:12px;font-weight:500;padding:3px 9px;border-radius:999px;flex:none;white-space:nowrap}
 .st.worked{background:var(--ok-bg);color:var(--ok)} .st.nothing_new{background:var(--chip);color:var(--idle)}
 .st.failed{background:var(--bad-bg);color:var(--bad)} .st.missed{background:var(--warn-bg);color:var(--warn)}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
 .chip{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--chip);overflow-wrap:anywhere}
-.more{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;display:flex;flex-direction:column;gap:10px;cursor:default}
-.more p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .links{display:flex;gap:8px;flex-wrap:wrap}
 .links a,.btn{font:500 13px var(--body);color:var(--fg);background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:6px 10px;text-decoration:none;cursor:pointer}
 .links a:hover,.btn:hover{border-color:var(--faint)}
@@ -56,23 +47,8 @@ h2{font:600 18px/1.3 var(--display);margin:0}
 .hist{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--faint);flex-wrap:wrap}
 .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
 .dot.worked{background:var(--ok)} .dot.nothing_new{background:var(--idle)} .dot.failed{background:var(--bad)} .dot.unknown{background:var(--line)}
-.ctarow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
-.ctarow .sm{margin:0;flex:1;min-width:180px}
-.ctarow .alt{font-size:12px;color:var(--muted);white-space:nowrap}
 .cta{font:600 14px var(--body);color:var(--card);border-radius:10px;padding:9px 14px;text-decoration:none;white-space:nowrap}
 button.cta{border:0;cursor:pointer}
-.cta:hover{filter:brightness(1.08)}
-.picker{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px;cursor:default}
-.pick{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:start;padding:9px 6px;border-radius:10px}
-.pick:hover{background:var(--chip)}
-.pick input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--violet);cursor:pointer}
-.pick .pt{font-weight:600;font-size:14px;line-height:1.35}
-.pick .pm{font-size:12.5px;color:var(--muted);margin-top:2px}
-.pick .pf{font-size:12.5px;color:var(--faint);margin-top:2px}
-.pick a{font:500 12px var(--body);color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:7px;padding:3px 8px;white-space:nowrap}
-.pickbar{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;padding:10px 6px 2px;background:var(--card);border-top:1px solid var(--line)}
-.pickbar .sm{margin:0;flex:1;min-width:160px}
-.pickbar input{font:13px var(--mono);flex:1;min-width:200px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--chip);color:var(--fg)}
 .label{font-size:12px;color:var(--faint);letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px}
 .up{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 .u{border-radius:12px;background:var(--chip);padding:10px 12px;font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
@@ -117,25 +93,113 @@ textarea.block{width:100%;min-height:180px;font:12px/1.5 var(--mono);color:var(-
 .foot{font-size:12px;color:var(--faint);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
 .footbtns{display:flex;gap:16px}
 .foot button{font:500 12px var(--body);background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;padding:0}
-@media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}}
+/* iOS look */
+[hidden]{display:none!important}
+body{-webkit-font-smoothing:antialiased}
+main{max-width:600px;gap:16px;padding-block:20px 40px}
+.hero{justify-content:space-between;align-items:flex-end;padding:0 4px}
+.dateline{margin:0;font-size:13px;color:var(--muted)}
+h1{font:700 34px/1.15 var(--display);letter-spacing:-.022em}
+.hero #summary{font-size:15px;margin-top:2px}
+.ring{width:56px;height:56px}
+.ring text{font:600 19px var(--display)}
+h2{font:600 17px/1.3 var(--display);letter-spacing:-.01em}
+.ico{width:38px;height:38px;border-radius:9px;color:#fff}
+.ico svg{width:21px;height:21px}
+.txt .big{font:600 16px/1.3 var(--display);letter-spacing:-.01em}
+.st{font-weight:600;background:none;padding:0}
+.st.worked,.st.nothing_new,.st.failed,.st.missed{background:none}
+.chip{font-size:12.5px}
+.links a,.btn,.textbtn{font:500 13px var(--body);color:var(--accent);background:var(--chip);border:0;border-radius:999px;padding:6px 12px;text-decoration:none;cursor:pointer}
+.textbtn{background:none;padding:0}
+.btn.primary{background:var(--accent);color:#fff;font-size:14px}
+.btn.danger{color:var(--bad)}
+.cta{color:#fff;border-radius:999px;padding:8px 16px}
+.cta:disabled{opacity:.55;cursor:default}
+.label{text-transform:none;letter-spacing:0;font-size:13px;padding:0 16px;margin-bottom:6px;color:var(--muted)}
+.up{display:flex;flex-direction:column;gap:0;background:var(--card);border-radius:18px;padding:0 16px}
+.u{background:none;border-radius:0;padding:12px 0;flex-direction:row;justify-content:space-between;gap:12px;font-size:15px}
+.u+.u{border-top:.5px solid var(--line)}
+.u b{color:var(--muted);font-weight:400;white-space:nowrap}
+.u span{color:var(--fg)!important}
+.note{border:0;border-radius:18px;background:var(--card)}
+.field input,.field select,textarea.block{border-radius:10px}
+.sr{border-radius:12px}
+.foot{padding:0 4px}
+.foot button{text-decoration:none;color:var(--accent);font-size:13px}
+.shead .hide{text-decoration:none;color:var(--accent)}
+.chat{margin-top:14px;padding-top:12px;display:flex;flex-direction:column;gap:8px;cursor:default}
+.chat p{margin:0}
+.bubble{max-width:82%;padding:8px 13px;border-radius:18px;font-size:14px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:6px}
+.bubble.them{align-self:flex-start;background:var(--chip);color:var(--fg);border-bottom-left-radius:6px}
+.composer{display:flex;gap:8px;align-items:center}
+.composer input{flex:1;min-width:0;font:14px var(--body);color:var(--fg);background:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px}
+.sendbtn{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:var(--accent);color:#fff;font:600 17px/1 var(--body);cursor:pointer}
+.sendbtn:disabled{opacity:.45;cursor:default}
+/* list and routine screens */
+.group{background:var(--card);border-radius:14px;padding:0 14px;display:flex;flex-direction:column}
+.group>*+*{border-top:.5px solid var(--line)}
+button.row{display:flex;gap:12px;align-items:center;width:100%;padding:12px 0;background:none;border:0;border-radius:0;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.group>button.row+button.row{border-top:.5px solid var(--line)}
+.row .txt,.job .txt{display:flex;flex-direction:column;min-width:0;flex:1}
+.row .big{font:600 15.5px/1.3 var(--display);overflow-wrap:anywhere}
+.row .sm{margin:1px 0 0}
+.chev{font-style:normal;font-size:20px;line-height:1;color:var(--faint);flex:none}
+.dotnew{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
+main.in-detail>:not(#detail):not(#notice){display:none}
+#detail{display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 60px)}
+#detail p{margin:0}
+.nav{display:flex;justify-content:space-between;align-items:center}
+.nav .textbtn{font-size:15px;padding:4px 0}
+.menu{background:var(--card);border-radius:14px;padding:12px;align-items:center}
+.menu .hist{flex-basis:100%}
+.title{font:700 26px/1.2 var(--display);letter-spacing:-.02em}
+.head{font:600 16px/1.35 var(--display)}
+.details{font-size:14px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.job{display:flex;gap:12px;align-items:center;padding:10px 0}
+.job>a,.job>div{display:flex;gap:10px;align-items:center;flex:1;min-width:0;color:var(--fg);text-decoration:none}
+.job input{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;margin:0;border:1.5px solid var(--faint);border-radius:50%;display:grid;place-content:center;cursor:pointer}
+.job input:checked{background:var(--accent);border-color:var(--accent)}
+.job input:checked::after{content:"✓";color:#fff;font:700 13px/1 var(--body)}
+.pt{font-weight:600;font-size:14.5px}
+.pm{font-size:13px;color:var(--muted)}
+.pf{font-size:12.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.showall{background:none;border:0;color:var(--accent);font:500 14px var(--body);padding:11px 0;text-align:left;cursor:pointer}
+.dock{position:sticky;bottom:0;margin-top:auto;background:var(--bg);padding:10px 0 12px;display:flex;flex-direction:column;gap:8px;border-top:.5px solid var(--line)}
+.cta.wide{display:block;width:100%;text-align:center;background:var(--accent);padding:10px 16px}
+.center{text-align:center}
+.pickbar{display:flex;gap:8px;align-items:center}
+.pickbar input{flex:1;min-width:0;font:13px var(--mono);color:var(--fg);background:var(--chip);border:0;border-radius:10px;padding:8px 10px}
+.pickbar .cta{background:var(--accent)}
+.chat{margin:0;border:0;padding:8px 12px 12px;background:var(--card);border-radius:16px;gap:8px}
+.chat.min{padding:4px 12px}
+.chatbar{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:var(--fg);font:inherit;padding:4px 0;text-align:left;cursor:pointer}
+.chatbar b{font-size:14px;font-weight:600}
+.chatbar span{flex:1;min-width:0;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chatbar em{font-style:normal;font-size:18px;line-height:1;color:var(--accent)}
+.msgs{display:flex;flex-direction:column;gap:8px;max-height:38vh;overflow-y:auto}
+.bubble.them{background:var(--chip)}
 </style>
 
 <main>
   <section class="hero">
-    <svg class="ring" width="78" height="78" viewBox="0 0 78 78" aria-hidden="true">
+    <div>
+      <p class="dateline" id="dateline"></p>
+      <h1 id="hello">Today</h1>
+      <p id="summary">Loading today's results…</p>
+    </div>
+    <svg class="ring" width="56" height="56" viewBox="0 0 78 78" aria-hidden="true">
       <circle cx="39" cy="39" r="31" fill="none" stroke="var(--chip)" stroke-width="9"/>
       <circle id="arc" cx="39" cy="39" r="31" fill="none" stroke="var(--ok)" stroke-width="9" stroke-linecap="round" stroke-dasharray="0 195" transform="rotate(-90 39 39)" style="opacity:0"/>
       <text id="ringtxt" x="39" y="45" text-anchor="middle">–</text>
     </svg>
-    <div>
-      <h1 id="hello">Your routines</h1>
-      <p id="summary">Loading today's results…</p>
-    </div>
   </section>
 
   <div id="notice"></div>
   <section class="setup" id="setup" hidden aria-live="polite"></section>
   <section class="feed" id="feed" aria-live="polite"></section>
+  <section id="detail" hidden></section>
 
   <section id="upwrap" hidden>
     <p class="label">Coming up</p>
@@ -151,6 +215,7 @@ textarea.block{width:100%;min-height:180px;font:12px/1.5 var(--mono);color:var(-
 <script>
 const DRIVE = "Google Drive";
 const FOLDER_NAME = "Routine feed";
+const OPEN_CHROME_ON_PICKS = false; // set true if your shortlist routine fills applications in Chrome
 const ICONS = {
   mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
   book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>',
@@ -214,7 +279,7 @@ function parseJsonText(s){
   }
   return null;
 }
-function keyOf(title){ const t = String(title||""); const i = t.indexOf("__"); return i > 0 && !t.startsWith("config__") ? t.slice(0,i) : null; }
+function keyOf(title){ const t = String(title||""); const i = t.indexOf("__"); return i > 0 && !t.startsWith("config__") && !t.startsWith("reply__") ? t.slice(0,i) : null; }
 function configKeyOf(title){ const m = /^config__([a-z0-9-]+)__/.exec(String(title||"")); return m ? m[1] : null; }
 function cleanConfig(c){
   if (!c || typeof c !== "object" || !/^[a-z0-9-]{1,30}$/.test(c.key||"")) return null;
@@ -234,11 +299,15 @@ let desk = null; // desktop-app namespace (set by desktopSetup); declared up her
 let mcp = null, folderId = null, folderState = "loading"; // loading | missing | ready | error
 let files = [];             // result files, newest first
 let configFiles = [];       // config files, newest first
+let replyFiles = [];        // replies that runs saved for messages sent from this page, newest first
 let routines = [];          // cleaned configs
 const entries = new Map();  // fileId -> parsed | {error} | null (loading)
 const configs = new Map();  // fileId -> cleaned config | {error}
-const open = new Set();
-const pickerOpen = new Set(); // result-file ids whose job list is showing
+let current = null;           // routine key whose screen is open, or null for the Today list
+let menuOpen = false;         // the "…" menu on a routine's screen
+let listScroll = 0;           // where the Today list was scrolled when a routine was opened
+const showAll = new Set();    // result-file ids whose full job list is showing
+const JOBS_SHOWN = 5;
 function picksFor(id){ try { return new Set(JSON.parse(localStorage.getItem("picks:" + id) || "[]")); } catch { return new Set(); } }
 function savePicks(id, set){ try { localStorage.setItem("picks:" + id, JSON.stringify([...set])); } catch {} }
 function itemsOf(e){
@@ -258,16 +327,144 @@ function lsSet(k, v){ try { v === null ? localStorage.removeItem(k) : localStora
 
 function latestFor(key){ return files.find(f => keyOf(f.title) === key) || null; }
 
+// --- talking to a run -------------------------------------------------------
+// In the installed app a message is handed to this computer's `claude` command, which adds it to the routine's
+// cloud run. The page can't read the run, so each message asks the run to save its answer as reply__<session>__*.json
+// in the feed folder. Arguments are passed as a list (no shell), so message text is never interpreted as a command.
+const RUN_RE = /^https:\/\/claude\.ai\/code\/(session_[A-Za-z0-9]+)$/;
+const CLAUDE_PATHS = ["/opt/homebrew/bin/claude", "~/.local/bin/claude", "/usr/local/bin/claude"];
+const REPLY_WAIT = 15*6e4;
+const drafts = new Map();   // session id -> text typed but not sent
+const sending = new Set();  // session ids with a send in progress
+const chatError = new Map();// session id -> why the last send failed
+const canChat = () => !!(desk && desk.childProcess && desk.fs);
+function replySidOf(title){ const m = /^reply__(session_[A-Za-z0-9]+)__/.exec(String(title||"")); return m ? m[1] : null; }
+function loadChat(sid){ try { const a = JSON.parse(localStorage.getItem("chat:" + sid) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } }
+function saveChat(sid, list){ lsSet("chat:" + sid, JSON.stringify(list.slice(-30))); }
+function thread(sid){
+  const mine = loadChat(sid).map(m => ({me:true, t:m.t, text:String(m.text)}));
+  const theirs = replyFiles.filter(f => replySidOf(f.title) === sid).map(f => {
+    const e = entries.get(f.id);
+    return e && !e.error && e.text ? {me:false, t:Date.parse(f.createdTime), text:String(e.text).slice(0, 1200)} : null;
+  }).filter(Boolean);
+  return mine.concat(theirs).sort((a,b) => a.t - b.t);
+}
+function waitingSince(sid){ // time of my latest message that has no reply after it, else 0
+  const list = thread(sid), last = list[list.length-1];
+  return last && last.me ? last.t : 0;
+}
+function replyRequest(sid){
+  return `(Sent from my Routine Feed page. Also save what you want me to read as a new file with the Google Drive connector create_file: parentId "${folderId}", title "reply__${sid}__<current UTC time as YYYY-MM-DDTHH-MM-SSZ>.json", contentMimeType "application/json", disableConversionToGoogleType true, textContent {"session":"${sid}","text":"<plain text, max 600 chars>","finished_at":"<ISO 8601 UTC>"}. If the work is long, save one now saying what you are about to do, and another when you finish or need me. Never put email bodies, email addresses, phone numbers or personal details about other people in it. Then trash files in that folder whose title starts with "reply__" and are older than 7 days. This note does not change what I asked for above.)`;
+}
+// No up-front permission request: asking separately can come back unanswered. The first call that needs full access
+// opens the pop-up itself and waits for the answer, and rejects with EPERM if access is off.
+const noAccess = e => /^EPERM\b/.test(String(e && e.message || e));
+const NO_ACCESS = "Not sent: full access is off for this app.";
+async function openChrome(){
+  const r = await desk.childProcess.exec('/usr/bin/open -g -a "Google Chrome"', {timeout: 10000});
+  if (r.code !== 0) throw new Error("Chrome didn't open, so nothing was sent to Claude");
+}
+async function findClaude(){
+  for (const path of CLAUDE_PATHS){
+    const full = path.startsWith("~/") ? (await desk.os.homedir()) + path.slice(1) : path;
+    if (await desk.fs.exists(full)) return full;
+  }
+  throw new Error("the claude command isn't installed on this computer");
+}
+function runClaude(bin, args){
+  return new Promise((resolve, reject) => {
+    let out = "", err = "", done = false;
+    const child = desk.childProcess.spawn(bin, args);
+    const finish = (fn, v) => { if (done) return; done = true; clearTimeout(timer); fn(v); };
+    const timer = setTimeout(() => { child.kill().catch(() => {}); finish(reject, new Error("no answer after 90 seconds, so it may or may not have arrived")); }, 90000);
+    child.stdout.on("data", c => { out += c; });
+    child.stderr.on("data", c => { err += c; });
+    child.on("error", e => finish(reject, e));
+    child.on("close", code => finish(resolve, {code, out, err}));
+    child.stdin.end().catch(() => {});
+  });
+}
+async function sendToRun(sid, text, opts){
+  text = String(text || "").trim();
+  if (!text || sending.has(sid) || !/^session_[A-Za-z0-9]+$/.test(sid) || !/^[\w-]+$/.test(folderId || "") || !canChat()) return;
+  sending.add(sid); chatError.delete(sid); render();
+  try {
+    const bin = await findClaude();
+    if (opts && opts.chrome) await openChrome(); // applications are filled in Chrome
+    const r = await runClaude(bin, ["-p", "--cloud", sid, "--output-format", "json", "--", `${text}\n\n${replyRequest(sid)}`]);
+    let ok = false; try { ok = JSON.parse(r.out.trim()).ok === true; } catch {}
+    if (r.code !== 0 || !ok) throw new Error((r.err || r.out || "claude exited " + r.code).trim().slice(0, 160));
+    saveChat(sid, loadChat(sid).concat({t:Date.now(), text}));
+    drafts.delete(sid);
+    pollSoon();
+  } catch (e){
+    chatError.set(sid, noAccess(e) ? NO_ACCESS : "Not sent: " + String(e && e.message || e).slice(0, 180));
+  }
+  sending.delete(sid); render();
+}
+let pollTimer = null;
+function pollSoon(){ // look for a reply every 10 s for two minutes, then every 30 s, until REPLY_WAIT passes
+  clearTimeout(pollTimer);
+  const ages = Object.keys(localStorage).filter(k => k.startsWith("chat:")).map(k => waitingSince(k.slice(5))).filter(Boolean).map(t => Date.now() - t).filter(a => a < REPLY_WAIT);
+  if (!ages.length) return;
+  pollTimer = setTimeout(async () => { await refresh(); pollSoon(); }, Math.min(...ages) < 12e4 ? 1e4 : 3e4);
+}
+const chatMin = () => lsGet("chatMin") === "1";
+function newestReply(sid){ const r = thread(sid).filter(m => !m.me); return r.length ? r[r.length-1].t : 0; }
+const unread = sid => newestReply(sid) > Number(lsGet("read:" + sid) || 0);
+function chatHtml(sid){
+  if (!canChat()) return `<p class="sm">To message Claude from here, open the installed Routine Feed app.</p>`;
+  const list = thread(sid), last = list[list.length-1];
+  const busy = sending.has(sid), since = waitingSince(sid), min = chatMin();
+  const wait = busy ? "Sending…" : since ? (Date.now() - since < REPLY_WAIT ? "Waiting for Claude…" : "No reply saved yet. Open the run from the … menu.") : "";
+  const err = chatError.has(sid) ? `<p class="err-msg">${esc(chatError.get(sid))}</p>` : "";
+  const perms = chatError.get(sid) === NO_ACCESS ? `<div class="links"><button type="button" class="btn" data-act="perms" data-key="${sid}">Open Permissions</button></div>` : "";
+  if (min) return `<div class="chat min">
+    <button type="button" class="chatbar" data-act="chatmin" aria-expanded="false"><b>Chat</b><span>${esc(wait || (last ? last.text : "Message Claude"))}</span>${unread(sid) ? `<i class="dotnew" aria-label="New reply"></i>` : ""}<em aria-hidden="true">⌃</em></button>
+    ${err}${perms}</div>`;
+  if (newestReply(sid)) lsSet("read:" + sid, String(newestReply(sid)));
+  return `<div class="chat">
+    <button type="button" class="chatbar" data-act="chatmin" aria-expanded="true" aria-label="Minimize chat"><b>Chat</b><span></span><em aria-hidden="true">⌄</em></button>
+    ${list.length || wait ? `<div class="msgs" id="msgs">${list.map(m => `<p class="bubble ${m.me ? "me" : "them"}">${esc(m.text)}</p>`).join("")}${wait ? `<p class="sm">${esc(wait)}</p>` : ""}</div>` : ""}
+    ${err}${perms}
+    <div class="composer">
+      <input type="text" data-draft="${sid}" aria-label="Message Claude" placeholder="Message Claude" maxlength="2000" value="${esc(drafts.get(sid) || "")}" autocomplete="off">
+      <button type="button" class="sendbtn" data-act="send" data-key="${sid}" aria-label="Send" ${busy ? "disabled" : ""}>↑</button>
+    </div>
+  </div>`;
+}
+document.addEventListener("input", ev => { const i = ev.target; if (i && i.dataset && i.dataset.draft) drafts.set(i.dataset.draft, i.value); });
+document.addEventListener("keydown", ev => {
+  const i = ev.target;
+  if (ev.key === "Enter" && !ev.isComposing && i && i.dataset && i.dataset.draft){ ev.preventDefault(); sendToRun(i.dataset.draft, i.value); }
+});
+// the screen is redrawn as data arrives, so keep the cursor in the message box and the chat's scroll position
+function drawDetail(html){
+  const a = document.activeElement, sid = a && a.dataset ? a.dataset.draft : null;
+  const from = sid ? a.selectionStart : 0, to = sid ? a.selectionEnd : 0;
+  const old = $("msgs"), atEnd = !old || old.scrollHeight - old.scrollTop - old.clientHeight < 30, top = old ? old.scrollTop : 0;
+  $("detail").innerHTML = html;
+  const m = $("msgs"); if (m) m.scrollTop = atEnd ? m.scrollHeight : top;
+  if (!sid) return;
+  const n = document.querySelector(`input[data-draft="${sid}"]`);
+  if (n){ n.focus({preventScroll:true}); try { n.setSelectionRange(from, to); } catch {} }
+}
+function showScreen(detail){
+  $("detail").hidden = !detail;
+  document.querySelector("main").classList.toggle("in-detail", detail);
+}
+
 // --- rendering --------------------------------------------------------------
 function render(){
-  const now = Date.now(), hour = new Date().getHours();
-  $("hello").textContent = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const now = Date.now();
+  $("dateline").textContent = new Date().toLocaleDateString([], {weekday:"long", day:"numeric", month:"long"});
   $("managebtn").hidden = folderState !== "ready";
   renderManage();
 
   const mode = setupMode();
   renderSetup(mode);
   if (mode === "full"){
+    current = null; showScreen(false);
     ring(0,0,false);
     $("summary").textContent = "Let's set up your feed.";
     $("feed").innerHTML = ""; $("upwrap").hidden = true; appBadge(0); footer(); return;
@@ -301,12 +498,17 @@ function render(){
     $("summary").textContent = `${done} done today` + (bad ? `, ${bad} need${bad===1?"s":""} a look` : ", nothing failed") + (left ? `. ${left} more later today.` : ".");
   }
 
+  $("summary").hidden = !!lastFetch && !bad; // the ring says enough when all is well
+  const shown = current && today.find(x => x.r.key === current);
+  if (!shown) current = null;
+  showScreen(!!shown);
+  if (shown) drawDetail(detailHtml(shown));
   if (!today.length){
-    $("feed").innerHTML = lastFetch ? `<div class="note"><p>${files.length ? "Nothing has reported yet today." : "No results yet. Each routine adds a card here after its next run."} Upcoming runs are listed below.</p></div>` : "";
+    $("feed").innerHTML = lastFetch ? `<div class="note"><p>${files.length ? "Nothing has reported yet today." : "No results yet. Each routine appears here after its next run."} Upcoming runs are listed below.</p></div>` : "";
   } else {
     const order = {failed:0, missed:1, worked:2, nothing_new:3};
     today.sort((a,b) => order[a.status]-order[b.status]);
-    $("feed").innerHTML = today.map(cardHtml).join("");
+    $("feed").innerHTML = `<div class="group">${today.map(rowHtml).join("")}</div>`;
   }
   $("upwrap").hidden = !coming.length;
   $("up").innerHTML = coming.sort((a,b)=>a.next-b.next).map(c =>
@@ -426,69 +628,77 @@ function claudeLink(web, label, cls, style, extra){
   if (inApp && app) return `<button type="button" class="${cls}" data-app="${esc(app)}"${st}${x}>${label}</button>`;
   return `<a class="${cls}" href="${esc(web)}" target="_blank" rel="noopener"${st}${x}>${label}</a>`;
 }
-function cardHtml(x){
+function viewOf(x){
   const {r, f, e, status} = x;
   const ok = e && !e.error;
   const headline = status === "missed" ? `${r.name} hasn't reported today` : ok ? (e.headline || r.name) : (e && e.error ? "Result file couldn't be read" : "Loading…");
   const when = ok && e.finished_at ? fmtTime(Date.parse(e.finished_at)) : f ? fmtTime(Date.parse(f.createdTime)) : "";
-  const chips = ok && Array.isArray(e.chips) ? e.chips.slice(0,4) : [];
-  const isOpen = open.has(r.key);
-  // If the run reported its own conversation link, the card's button opens that run instead of the routine page.
-  const RUN_RE = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/;
+  // If the run reported its own conversation link, messages and the run button go to that run.
   const runUrl = ok ? ([e.run_url].concat((Array.isArray(e.links) ? e.links : []).map(l => l && l.url)).find(u => typeof u === "string" && RUN_RE.test(u)) || null) : null;
-  const ctaWeb = runUrl || (r.cta && r.cta.url);
-  // claude.ai links open inside the Claude desktop app via its claude:// scheme; a small browser link stays as a backup.
-  const items = status === "worked" ? itemsOf(e) : [];
-  const showPicker = items.length && f && pickerOpen.has(f.id);
-  let picker = "";
-  if (showPicker){
-    const chosen = picksFor(f.id);
-    const nums = items.filter(it => chosen.has(it.n)).map(it => it.n);
-    const msg = nums.length ? `Go ahead with ${nums.join(", ")}.` : "";
-    picker = `<div class="picker" data-stop="1">
-      ${items.map(it => `<label class="pick">
-        <input type="checkbox" data-pick="${it.n}" data-file="${esc(f.id)}" ${chosen.has(it.n) ? "checked" : ""}>
-        <div><div class="pt">${it.n}. ${esc(it.company)}${it.role ? " — " + esc(it.role) : ""}</div>
-          ${(it.location || it.note) ? `<div class="pm">${esc([it.location, it.note].filter(Boolean).join(" · "))}</div>` : ""}
-          ${it.fit ? `<div class="pf">${esc(it.fit)}</div>` : ""}</div>
-        ${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">Posting ↗</a>` : "<span></span>"}
-      </label>`).join("")}
-      <div class="pickbar">
-        ${nums.length
-          ? `<input readonly id="picktext-${esc(f.id)}" value="${esc(msg)}">${claudeLink(ctaWeb, "Copy &amp; open run →", "cta", `background:var(--${r.tint})`, ` data-copy="${esc(msg)}" data-file="${esc(f.id)}"`)}`
-          : `<span class="sm">Tick the jobs you want. Then copy your picks and paste them into today's run.</span>`}
-      </div>
-    </div>`;
+  const sid = runUrl ? RUN_RE.exec(runUrl)[1] : null;
+  const items = status === "worked" && f ? itemsOf(e) : [];
+  const picksSent = sid ? loadChat(sid).some(m => /^Go ahead with /.test(m.text)) : false;
+  return {r, f, e, status, ok, headline, when, runUrl, sid, items, needsYou: (items.length && !picksSent) || (sid && unread(sid))};
+}
+function rowHtml(x){
+  const v = viewOf(x), bad = v.status === "failed" || v.status === "missed";
+  return `<button type="button" class="row" data-open="${esc(v.r.key)}">
+    <span class="ico" style="background:var(--${v.r.tint})">${ICONS[v.r.icon]}</span>
+    <span class="txt"><span class="big">${esc(v.headline)}</span><span class="sm">${esc(v.r.name)}${v.when ? " · " + esc(v.when) : ""}${bad ? ` · <span class="st ${v.status}">${STATUS_LABEL[v.status]}</span>` : ""}</span></span>
+    ${v.needsYou ? `<i class="dotnew" aria-label="Waiting for you"></i>` : ""}<em class="chev" aria-hidden="true">›</em>
+  </button>`;
+}
+function jobsHtml(v){
+  if (!v.items.length) return "";
+  const chosen = picksFor(v.f.id), all = showAll.has(v.f.id) || v.items.length <= JOBS_SHOWN + 1;
+  const list = all ? v.items : v.items.filter((it, i) => i < JOBS_SHOWN || chosen.has(it.n));
+  return `<div class="group">${list.map(it => {
+    const body = `<span class="txt"><span class="pt">${esc(it.company)}</span><span class="pm">${esc([it.role, it.location].filter(Boolean).join(" · "))}</span>${it.fit || it.note ? `<span class="pf" title="${esc([it.fit, it.note].filter(Boolean).join(" · "))}">${esc(it.fit || it.note)}</span>` : ""}</span>`;
+    return `<div class="job"><input type="checkbox" data-pick="${it.n}" data-file="${esc(v.f.id)}" aria-label="Pick ${it.n}, ${esc(it.company)}" ${chosen.has(it.n) ? "checked" : ""}>
+      ${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">${body}<em class="chev" aria-hidden="true">›</em></a>` : `<div>${body}</div>`}</div>`;
+  }).join("")}${all ? "" : `<button type="button" class="showall" data-act="showall" data-key="${esc(v.f.id)}">Show all ${v.items.length}</button>`}</div>`;
+}
+function picksHtml(v){
+  if (!v.items.length) return "";
+  const chosen = picksFor(v.f.id), nums = v.items.filter(it => chosen.has(it.n)).map(it => it.n);
+  if (!nums.length) return `<p class="sm center">Tick the jobs you want.</p>`;
+  const msg = `Go ahead with ${nums.join(", ")}.`, label = `${nums.length} pick${nums.length === 1 ? "" : "s"}`;
+  if (v.sid && canChat()){
+    const sent = loadChat(v.sid).some(m => m.text === msg), busy = sending.has(v.sid);
+    return `<button type="button" class="cta wide" data-act="sendpicks" data-key="${v.sid}" data-msg="${esc(msg)}" ${busy || sent ? "disabled" : ""}>${busy ? "Sending…" : sent ? "Sent ✓" : "Send " + label}</button>
+      ${sent || busy ? "" : `<p class="sm center">${OPEN_CHROME_ON_PICKS ? "Chrome opens and Claude starts these applications." : "Your picks go to the run that made this list."}</p>`}`;
   }
-  let more = "";
-  if (isOpen){
-    const details = status === "missed"
-      ? "It was due earlier today. If it runs on your computer, the computer may have been asleep; it usually catches up when it wakes."
-      : ok ? String(e.details || "") : "";
-    const links = (ok && Array.isArray(e.links) ? e.links : []).map(l => safeUrl(l && l.url) ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label || "Open")}</a>` : "").join("");
-    const hist = files.filter(g => keyOf(g.title) === r.key).slice(0,7).reverse().map(g => {
-      const ge = entries.get(g.id); const st = ge && !ge.error && STATUS_LABEL[ge.status] ? ge.status : "unknown";
-      return `<span class="dot ${st}" title="${esc(new Date(g.createdTime).toLocaleString())}"></span>`;
-    }).join("");
-    more = `<div class="more" data-stop="1">
-      ${details ? `<p>${esc(details)}</p>` : ""}
-      <div class="links">${links}
-        ${r.url ? claudeLink(r.url, "Open routine (runs, run now, pause)", "btn") : ""}
-        ${f && safeUrl(f.viewUrl) ? `<a href="${esc(f.viewUrl)}" target="_blank" rel="noopener">Raw result</a>` : ""}
-      </div>
-      ${hist ? `<div class="hist">Recent runs ${hist}</div>` : ""}
-    </div>`;
-  }
-  return `<div class="card" role="button" tabindex="0" aria-expanded="${isOpen}" data-key="${esc(r.key)}">
-    <div class="ch">
-      <div class="ico" style="background:var(--${r.tint}-bg);color:var(--${r.tint})">${ICONS[r.icon]}</div>
-      <div class="txt"><p class="big">${esc(headline)}</p><p class="sm">${esc(r.name)}${when ? " · " + esc(when) : ""}</p></div>
-      <span class="st ${status}">${STATUS_LABEL[status]}</span>
-    </div>
-    ${chips.length ? `<div class="chips">${chips.map(c => `<span class="chip">${esc(c)}</span>`).join("")}</div>` : ""}
-    ${items.length && f ? `<div class="ctarow"><button type="button" class="cta" data-picker="${esc(f.id)}" style="background:var(--${r.tint});border:0;cursor:pointer">${showPicker ? "Hide jobs" : `Pick jobs (${items.length})`}</button><span class="sm">${showPicker ? "Your ticks are kept on this computer." : "See the list here and tick the ones you want."}</span></div>${picker}` : r.cta && status === "worked" ? `<div class="ctarow">${claudeLink(ctaWeb, esc(r.cta.label) + " →", "cta", `background:var(--${r.tint})`)}${runUrl ? `<span class="sm">Opens today's run. Reply there with what you want.</span>` : r.cta.hint ? `<span class="sm">${esc(r.cta.hint)}</span>` : ""}</div>` : ""}
-    ${more}
+  const web = v.runUrl || (v.r.cta && v.r.cta.url);
+  return `<div class="pickbar"><input readonly id="picktext-${esc(v.f.id)}" value="${esc(msg)}">${web ? claudeLink(web, "Copy &amp; open run", "cta", "", ` data-copy="${esc(msg)}" data-file="${esc(v.f.id)}"`) : ""}</div>`;
+}
+function menuHtml(v){
+  const links = (v.ok && Array.isArray(v.e.links) ? v.e.links : []).map(l => safeUrl(l && l.url) && !RUN_RE.test(l.url) ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label || "Open")}</a>` : "").join("");
+  const hist = files.filter(g => keyOf(g.title) === v.r.key).slice(0,7).reverse().map(g => {
+    const ge = entries.get(g.id); const st = ge && !ge.error && STATUS_LABEL[ge.status] ? ge.status : "unknown";
+    return `<span class="dot ${st}" title="${esc(new Date(g.createdTime).toLocaleString())}"></span>`;
+  }).join("");
+  return `<div class="menu links">
+    ${v.runUrl ? claudeLink(v.runUrl, "Open run", "btn") : ""}
+    ${v.r.url ? claudeLink(v.r.url, "Open routine", "btn") : ""}
+    ${links}
+    ${v.f && safeUrl(v.f.viewUrl) ? `<a href="${esc(v.f.viewUrl)}" target="_blank" rel="noopener">Raw result</a>` : ""}
+    ${hist ? `<div class="hist">Recent runs ${hist}</div>` : ""}
   </div>`;
+}
+function detailHtml(x){
+  const v = viewOf(x), {r, status} = v;
+  const details = status === "missed"
+    ? "It was due earlier today. If it runs on your computer, the computer may have been asleep; it usually catches up when it wakes."
+    : v.ok ? String(v.e.details || "") : "";
+  const dock = picksHtml(v) + (v.sid ? chatHtml(v.sid)
+    : `${r.cta && status === "worked" ? claudeLink(r.cta.url, esc(r.cta.label), "cta wide") : ""}${status === "missed" || !v.ok ? "" : `<p class="sm center">No message box yet: this routine doesn't report its run link.</p>`}`);
+  return `<div class="nav"><button type="button" class="textbtn back" data-act="back">‹ Today</button><button type="button" class="textbtn more-btn" data-act="menu" aria-label="More" aria-expanded="${menuOpen}">•••</button></div>
+    ${menuOpen ? menuHtml(v) : ""}
+    <div><h2 class="title">${esc(r.name)}</h2><p class="sm">${v.when ? esc(v.when) : ""}${status === "failed" || status === "missed" ? ` · <span class="st ${status}">${STATUS_LABEL[status]}</span>` : ""}</p></div>
+    <p class="head">${esc(v.headline)}</p>
+    ${details ? `<p class="details">${esc(details)}</p>` : ""}
+    ${jobsHtml(v)}
+    <div class="dock">${dock}</div>`;
 }
 
 // --- manage panel ------------------------------------------------------------
@@ -532,7 +742,7 @@ function renderManage(){
     return;
   }
   p.innerHTML = `<h2>Your routines</h2>
-    ${routines.map(r => `<div class="rrow"><div class="ico" style="background:var(--${r.tint}-bg);color:var(--${r.tint})">${ICONS[r.icon]}</div>
+    ${routines.map(r => `<div class="rrow"><div class="ico" style="background:var(--${r.tint})">${ICONS[r.icon]}</div>
       <div class="txt"><b>${esc(r.name)}</b><p class="sm">${esc(describeSchedule(r))}</p></div>
       <div class="links"><button class="btn" type="button" data-act="block" data-key="${esc(r.key)}">Paste block</button><button class="btn" type="button" data-act="edit" data-key="${esc(r.key)}">Edit</button><button class="btn danger" type="button" data-act="remove" data-key="${esc(r.key)}">Remove</button></div></div>`).join("") || `<p class="sm">No routines yet.</p>`}
     <div class="links"><button class="btn primary" type="button" data-act="add">Add a routine</button>${setupMode() === null && setupSteps().count < 4 ? `<button class="btn" type="button" data-act="showsetup">Setup checklist</button>` : ""}<button class="btn" type="button" data-act="closemanage">Close</button></div>
@@ -563,15 +773,13 @@ The user has a feed page that shows what each routine did today. It reads small 
 // The page's frame drops claude:// links, so in the installed app the button asks macOS to open it (`open <link>`),
 // which shows the run inside the Claude app. Only claude.ai run/routine links are ever opened this way.
 function appNote(a, text){
-  const row = a.closest(".ctarow, .pickbar, .links"); if (!row) return;
+  const row = a.closest(".pickbar, .links, .dock"); if (!row) return;
   let n = row.querySelector(".appnote");
   if (!n){ n = document.createElement("p"); n.className = "appnote sm"; n.style.cssText = "flex-basis:100%;margin:6px 0 0;color:var(--muted)"; row.appendChild(n); }
   n.textContent = text;
 }
 const APP_LINK_RE = /^claude:\/\/claude\.ai\/code\/(session_[A-Za-z0-9]+|routines\/trig_[A-Za-z0-9]+)$/;
 document.addEventListener("click", ev => {
-  const t = ev.target.closest && ev.target.closest("[data-picker]");
-  if (t){ ev.stopImmediatePropagation(); const id = t.dataset.picker; pickerOpen.has(id) ? pickerOpen.delete(id) : pickerOpen.add(id); render(); return; }
   const a = ev.target.closest && ev.target.closest("[data-copy]");
   if (a){ // copy the picks first; the open-in-app handler below (or the plain link) then opens the run
     const msg = a.dataset.copy, box = document.getElementById("picktext-" + a.dataset.file);
@@ -590,13 +798,7 @@ document.addEventListener("click", async ev => {
   if (!a) return;
   ev.preventDefault(); ev.stopImmediatePropagation();
   if (!desk || !desk.childProcess || !APP_LINK_RE.test(a.dataset.app)){ appNote(a, "Couldn't open this in the Claude app here."); return; }
-  let step = "checking permission";
   try {
-    let st = await desk.permissions.state("full-access");
-    step = "permission " + st;
-    if (st === "prompt"){ st = (await desk.permissions.request(["full-access"]))["full-access"]; step = "asked, now " + st; }
-    if (st !== "granted") throw new Error(step);
-    step = "running open";
     const r = await desk.childProcess.exec("/usr/bin/open " + JSON.stringify(a.dataset.app), {timeout: 10000});
     if (r.code !== 0) throw new Error("open exited " + r.code + " " + String(r.stderr || "").slice(0, 80));
     appNote(a, "Opened in the Claude app.");
@@ -614,6 +816,16 @@ document.addEventListener("click", async ev => {
         if (r === "installed"){ installState = "installed"; render(); }
         else { const m = $("installmsg"); if (m) m.textContent = r === "cancelled" ? "Not installed." : "Couldn't install here."; }
       }).catch(() => { const m = $("installmsg"); if (m) m.textContent = "Couldn't install here."; });
+      return;
+    }
+    if (act === "back") return closeRoutine();
+    if (act === "menu"){ menuOpen = !menuOpen; render(); return; }
+    if (act === "showall"){ showAll.add(key); render(); return; }
+    if (act === "chatmin"){ lsSet("chatMin", chatMin() ? null : "1"); render(); return; }
+    if (act === "send") return sendToRun(key, drafts.get(key));
+    if (act === "sendpicks") return sendToRun(key, b.dataset.msg, {chrome:OPEN_CHROME_ON_PICKS});
+    if (act === "perms"){ // must be called straight from the click
+      desk.permissions.manage().then(() => { chatError.delete(key); render(); }).catch(() => { chatError.set(key, "Open the Routine Feed menu in the menu bar, then Permissions."); render(); });
       return;
     }
     if (act === "setup") return createFolder(b);
@@ -649,14 +861,16 @@ document.addEventListener("click", async ev => {
       return;
     }
   }
-  if (ev.target.closest("a,[data-stop]")) return;
-  const c = ev.target.closest(".card"); if (!c || !c.dataset.key) return;
-  const k = c.dataset.key; open.has(k) ? open.delete(k) : (open.add(k), loadHistory(k));
-  render();
+  const row = ev.target.closest(".row");
+  if (row && row.dataset.open) openRoutine(row.dataset.open);
 });
-$("feed").addEventListener("keydown", ev => {
-  if ((ev.key === "Enter" || ev.key === " ") && ev.target.classList.contains("card")){ ev.preventDefault(); ev.target.click(); }
-});
+function openRoutine(key){
+  listScroll = window.scrollY; current = key; menuOpen = false; manageOpen = false; formState = null;
+  loadHistory(key); render(); window.scrollTo(0, 0);
+  const m = $("msgs"); if (m) m.scrollTop = m.scrollHeight;
+}
+function closeRoutine(){ current = null; menuOpen = false; render(); window.scrollTo(0, listScroll); }
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && current) closeRoutine(); });
 $("managebtn").addEventListener("click", () => { manageOpen = !manageOpen; formState = null; render(); if (manageOpen) $("manage").scrollIntoView({behavior:"smooth", block:"start"}); });
 
 async function createFolder(btn){
@@ -666,7 +880,7 @@ async function createFolder(btn){
     const res = await mcp.callTool(DRIVE, "create_file", {title:FOLDER_NAME, contentMimeType:"application/vnd.google-apps.folder"});
     const p = res.payload || {};
     if (!p.id) throw {code:"tool_error", message:"no folder id returned"};
-    folderId = p.id; folderState = "ready"; files = []; configFiles = []; routines = []; lastFetch = Date.now();
+    folderId = p.id; folderState = "ready"; files = []; replyFiles = []; configFiles = []; routines = []; lastFetch = Date.now();
     manageOpen = true; formState = {editing:null};
     startWatch(); render();
   } catch (e){
@@ -782,6 +996,8 @@ function onList(result){
   const byNew = (a,b) => Date.parse(b.createdTime) - Date.parse(a.createdTime);
   configFiles = list.filter(f => configKeyOf(f.title)).sort(byNew);
   files = list.filter(f => keyOf(f.title)).sort(byNew);
+  replyFiles = list.filter(f => replySidOf(f.title)).sort(byNew);
+  for (const f of replyFiles) if (loadChat(replySidOf(f.title)).length) readEntry(f);
   lastFetch = (result.cache && result.cache.storedAt) || Date.now();
   clearProblem();
   for (const f of configFiles) if (!configs.has(f.id)) readConfig(f);
@@ -831,7 +1047,7 @@ function startWatch(){
     if (ev.type === "data") onList(ev.result);
     else {
       const c = ev.error && ev.error.code;
-      if (["needs_reauth","server_not_connected","blocked_by_policy","approval_required","not_in_manifest","consent_required"].includes(c)){ files = []; entries.clear(); }
+      if (["needs_reauth","server_not_connected","blocked_by_policy","approval_required","not_in_manifest","consent_required"].includes(c)){ files = []; replyFiles = []; entries.clear(); }
       showProblem(ev.error);
     }
   }, {cache:{staleTime:6e4, gcTime:36e5}, refetchInterval:3e5});
@@ -918,6 +1134,7 @@ function drawIcon(){
   if (!desk) return;
   if (desk.app){ // running as the installed app
     installState = "app";
+    pollSoon();
     desk.app.dock.setIcon(drawIcon()).catch(() => {});
     render();
     return;

@@ -138,8 +138,10 @@ Tell the user, in at most six short lines:
 1. The feed link, which is also pinned in their sidebar.
 2. "Open it in the Claude desktop app and click Install as app in the setup checklist. Then right-click its Dock icon → Options → Keep in Dock."
 3. "Each routine gets a ✓ on the page after its next run."
-4. If they set up the job shortlist: "On its card, click Pick jobs, tick the ones you like, then Copy & open run and paste. It drafts cover letters into your Drive."
-5. "The first time a button opens a run, the app asks for full access. That's only so it can open the run inside the Claude app instead of a browser."
+4. If they set up the job shortlist: "Tap it, tick the jobs you like, and press Send picks. It drafts cover letters into your Drive."
+5. "In the installed app you can message a routine's run. The first time, it asks for full access, which lets the page run programs and change files on your computer. It uses that to send your messages and open runs."
+
+Before you finish, run `command -v claude` and `claude auth status` with Bash. If the command is missing or not signed in, add one line: messaging from the app needs Claude Code installed and signed in on this computer. Everything else works without it.
 
 ## 7. Fallback when RemoteTrigger isn't available
 
