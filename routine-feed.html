@@ -323,6 +323,9 @@ main.in-detail #left,main.in-detail #right{display:none}
 .pacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
 .pbtn{font:600 12px var(--body);border:0;border-radius:999px;padding:7px 11px;background:var(--chip);color:var(--accent);cursor:pointer;text-decoration:none}
 .pbtn.main{background:#0a66c2;color:#fff}
+.avatar.photo{background:var(--chip) center/cover no-repeat}
+.phint{font-size:11.5px;color:var(--muted)}
+#detail .people{margin-top:4px}
 .pbtn:disabled{opacity:.6}
 .sechead{display:flex;align-items:baseline;gap:10px}
 .sechead .label{flex:1;margin:0}
@@ -820,7 +823,22 @@ function dismiss(id){
 function undismiss(id){ const d = dismissed(); if (id) d.delete(id); else d.clear(); lsSet("dismissed", d.size ? JSON.stringify([...d]) : null); lastDismissed = null; render(); }
 const OUTREACH_CSV = APPLICATIONS_CSV ? APPLICATIONS_CSV.replace(/[^/]*$/, "outreach.csv") : "";
 const OUTREACH_MD = APPLICATIONS_CSV ? APPLICATIONS_CSV.replace(/[^/]*$/, "outreach_messages.md") : "";
-let outreach = null, outreachReadAt = 0;
+const OUTREACH_PHOTOS = APPLICATIONS_CSV ? APPLICATIONS_CSV.replace(/[^/]*$/, "outreach_photos") : "";
+let outreach = null, outreachReadAt = 0, photos = {};
+const vanityOf = u => (/linkedin\.com\/in\/([A-Za-z0-9_%-]+)/.exec(String(u || "")) || [])[1] || "";
+const stillNeeded = x => /drafted/.test(x.status) && !dismissed().has("out|" + x.profile_url);
+async function loadPhotos(rows){ // a photo is kept only while that person still has a message waiting; then the file is deleted
+  if (!OUTREACH_PHOTOS || !(await desk.fs.exists(OUTREACH_PHOTOS))) return;
+  const need = new Set(rows.filter(stillNeeded).map(x => vanityOf(x.profile_url)).filter(Boolean)), next = {};
+  for (const ent of await desk.fs.readdir(OUTREACH_PHOTOS)){
+    const name = typeof ent === "string" ? ent : ent.name, id = String(name).replace(/\.jpe?g$/i, "");
+    if (!/\.jpe?g$/i.test(name)) continue;
+    const path = OUTREACH_PHOTOS + "/" + name;
+    if (!need.has(id)){ try { await desk.fs.rm(path); } catch {} continue; }
+    try { next[id] = photos[id] || "data:image/jpeg;base64," + await desk.fs.readFile(path, "base64"); } catch {}
+  }
+  photos = next;
+}
 function parseOutreachMd(text){ // "### Company — Role" sections with "- Profile:", "- Why this person:", then fenced note and message blocks
   const out = {};
   for (const part of String(text || "").split(/\n(?=### )/)){
@@ -839,6 +857,7 @@ async function loadOutreach(force){
     const rows = parseCsv(await desk.fs.readFile(OUTREACH_CSV, "utf8"));
     const msgs = (await desk.fs.exists(OUTREACH_MD)) ? parseOutreachMd(await desk.fs.readFile(OUTREACH_MD, "utf8")) : {};
     outreach = {rows: rows.filter(x => x.company && x.contact_name).map(x => ({...x, ...(msgs[String(x.profile_url || "").replace(/\/+$/, "")] || {})}))};
+    try { await loadPhotos(outreach.rows); } catch {}
   } catch (e){ outreach = {error: String(e && e.message || e).slice(0, 120)}; }
   render();
 }
@@ -854,29 +873,44 @@ function renderOutreach(){
   const show = !!OUTREACH_CSV && canChat() && !!outreach && !outreach.error && outreach.rows.length;
   box.hidden = !show;
   if (!show){ setHtml(box, ""); return; }
-  const hide = dismissed();
-  const todo = outreach.rows.filter(x => /drafted/.test(x.status) && !hide.has("out|" + x.profile_url));
+  const todo = outreach.rows.filter(stillNeeded);
   const sent = outreach.rows.filter(x => x.status === "sent").length, replied = outreach.rows.filter(x => x.status === "replied").length;
-  const card = x => {
+  renderOutreachBox(box, todo, sent, replied);
+}
+function personCard(x){
     const url = safeUrl(x.profile_url), first = String(x.contact_name).split(" ")[0];
     const common = String(x.common_ground || "").replace(/^(LIKELY, NOT CONFIRMED|none found — work-based)\s*[-—.:]*\s*/i, "");
-    const follow = x.status === "follow_up_drafted";
+    const follow = x.status === "follow_up_drafted", vid = vanityOf(x.profile_url);
+    const send = vid && x.message ? `https://www.linkedin.com/messaging/compose/?recipient=${encodeURIComponent(vid)}&body=${encodeURIComponent(inmailText(x.message))}` : "";
+    const pic = photos[vid];
     return `<div class="person">
-      <div class="ptop"><span class="avatar" aria-hidden="true">${esc(String(x.contact_name).split(" ").map(w => w[0]).slice(0,2).join(""))}</span>
+      <div class="ptop">${pic ? `<span class="avatar photo" aria-hidden="true" style="background-image:url('${pic}')"></span>` : `<span class="avatar" aria-hidden="true">${esc(String(x.contact_name).split(" ").map(w => w[0]).slice(0,2).join(""))}</span>`}
         <div class="pwho"><b>${esc(x.contact_name)}</b><small>${esc(x.contact_title || "")}${x.contact_title ? " · " : ""}${esc(x.company)}</small></div>
         ${logoHtml(x.company)}<button type="button" class="wx dim" data-act="dismiss" data-key="${esc("out|" + x.profile_url)}" aria-label="Dismiss ${esc(x.contact_name)}">✕</button></div>
       <p class="prole">For: ${esc(x.role || "")}${follow ? ` · <b>follow-up ready</b>` : ""}</p>
       ${x.why ? `<p class="pline"><em>Why ${esc(first)}:</em> ${esc(x.why)}</p>` : ""}
       ${common ? `<p class="pline"><em>In common:</em> ${unsure(x) ? `<span class="check">Check first</span> ` : ""}${esc(common.slice(0, 220))}${common.length > 220 ? "…" : ""}</p>` : ""}
       <div class="pacts">
-        ${url && x.note ? `<a class="pbtn main" href="${esc(url)}" target="_blank" rel="noopener" data-outcopy="${esc(x.note)}">Copy note &amp; open profile</a>` : url ? `<a class="pbtn main" href="${esc(url)}" target="_blank" rel="noopener">Open profile</a>` : ""}
-        ${x.message ? `<button type="button" class="pbtn" data-act="copymsg" data-msg="${esc(x.message)}">Copy message</button>` : ""}
+        ${send ? `<a class="pbtn main" href="${esc(send)}" target="_blank" rel="noopener">Send message</a>` : ""}
+        ${url && x.note ? `<a class="pbtn${send ? "" : " main"}" href="${esc(url)}" target="_blank" rel="noopener" data-outcopy="${esc(x.note)}">Copy note &amp; connect</a>` : url && !send ? `<a class="pbtn main" href="${esc(url)}" target="_blank" rel="noopener">Open profile</a>` : ""}
         ${url ? `<button type="button" class="pbtn" data-act="outsent" data-key="${esc(x.profile_url)}" ${logBusy ? "disabled" : ""}>Mark sent</button>` : ""}
       </div>
+      ${send ? `<p class="phint">Opens LinkedIn with the message typed in. You press Send. Uses 1 InMail credit if you're not connected.</p>` : ""}
     </div>`;
-  };
+}
+// drafts are written for after a connection; a direct message goes before one, so drop the thank-you
+const inmailText = m => String(m || "").replace(/^(Hi [^,\n]+,)\s*thanks for connecting\.\s*/i, "$1 ");
+const isOutreachRoutine = r => !!r && /outreach/i.test((r.name || "") + " " + (r.key || ""));
+function outreachPeopleHtml(){ // the same cards, on the outreach routine's own screen
+  if (!OUTREACH_CSV) return "";
+  if (!outreach) return `<p class="sm">${canChat() && access === "granted" ? "Loading the people…" : "Turn on full access (menu bar → Routine Feed → Permissions) to see the people here."}</p>`;
+  if (outreach.error) return `<p class="sm">Couldn't read the outreach list: ${esc(outreach.error)}</p>`;
+  const todo = outreach.rows.filter(stillNeeded);
+  return todo.length ? `<div class="people">${todo.map(personCard).join("")}</div>${outreachNote ? `<p class="sm">${esc(outreachNote)}</p>` : ""}` : `<div class="note"><p>No messages waiting. New ones arrive after Monday's run.</p></div>`;
+}
+function renderOutreachBox(box, todo, sent, replied){
   setHtml(box, `<div class="sechead"><p class="label">Outreach</p><span class="sm">${sent} sent · ${replied} replied</span>${foldBtn("outreach", "outreach")}</div>
-    ${todo.length ? `<div class="people">${todo.map(card).join("")}</div>` : `<div class="note"><p>No messages waiting. New ones arrive after Monday's run.</p></div>`}
+    ${todo.length ? `<div class="people">${todo.map(personCard).join("")}</div>` : `<div class="note"><p>No messages waiting. New ones arrive after Monday's run.</p></div>`}
     ${outreachNote ? `<p class="sm">${esc(outreachNote)}</p>` : ""}`);
 }
 let outreachNote = "";
@@ -1395,6 +1429,7 @@ function detailHtml(x){
     <p class="head">${esc(v.headline)}</p>
     ${details ? `<p class="details">${esc(details)}</p>` : ""}
     ${jobsHtml(v)}
+    ${isOutreachRoutine(r) ? outreachPeopleHtml() : ""}
     <div class="dock">${dock}</div>`;
 }
 
