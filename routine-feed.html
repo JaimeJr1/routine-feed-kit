@@ -108,7 +108,9 @@ h2{font:600 17px/1.3 var(--display);letter-spacing:-.01em}
 .ico svg{width:21px;height:21px}
 .txt .big{font:600 16px/1.3 var(--display);letter-spacing:-.01em}
 .st{font-weight:600;background:none;padding:0}
-.st.worked,.st.nothing_new,.st.failed,.st.missed{background:none}
+.st.worked,.st.nothing_new,.st.failed,.st.missed,.st.running{background:none}
+.st.running{color:var(--accent)}
+.row .big.dimtxt{color:var(--muted)}
 .chip{font-size:12.5px}
 .links a,.btn,.textbtn{font:500 13px var(--body);color:var(--accent);background:var(--chip);border:0;border-radius:999px;padding:6px 12px;text-decoration:none;cursor:pointer}
 .textbtn{background:none;padding:0}
@@ -395,7 +397,7 @@ const ICONS = {
 };
 const TINTS = ["blue","violet","green","amber","pink","teal"];
 const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-const STATUS_LABEL = {worked:"Worked", nothing_new:"Nothing new", failed:"Failed", missed:"Didn't run"};
+const STATUS_LABEL = {worked:"Worked", nothing_new:"Nothing new", failed:"Failed", missed:"Didn't run", running:"Running", idle:"No result yet"};
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -572,6 +574,47 @@ function runClaude(bin, args){
     child.on("close", code => finish(resolve, {code, out, err}));
     child.stdin.end().catch(() => {});
   });
+}
+// "Run it now": a short Claude helper on this Mac starts the routine through your Claude login (Haiku, a few cents)
+const trigOf = r => (/\b(trig_[A-Za-z0-9]+)\b/.exec(String(r && r.url || "")) || [])[1] || "";
+const runNowState = new Map(); // routine key -> "starting" | error text
+let confirmRun = null; // routine key whose menu "Run it now" is waiting for a second tap
+function menuRunHtml(r){
+  const st = runNowState.get(r.key), sure = confirmRun === r.key;
+  return `<button type="button" class="btn" data-act="menurun" data-key="${esc(r.key)}" ${st === "starting" ? "disabled" : ""}>${st === "starting" ? "Starting…" : sure ? "Tap again to run" : "Run it now"}</button>
+    ${st && st !== "starting" ? `<p class="err-msg" style="flex-basis:100%">${esc(st)}</p>` : ""}`;
+}
+function runNowHtml(r){
+  const trig = trigOf(r), st = runNowState.get(r.key);
+  if (!trig) return "";
+  if (!canChat()) return `<p class="sm">To start it from here, open the installed Routine Feed app.</p>`;
+  return `<div class="links"><button type="button" class="btn primary" data-act="runnow" data-key="${esc(r.key)}" ${st === "starting" ? "disabled" : ""}>${st === "starting" ? "Starting…" : "Run it now"}</button></div>
+    ${st && st !== "starting" ? `<p class="err-msg">${esc(st)}</p>` : ""}`;
+}
+async function runNow(key){
+  const r = routines.find(x => x.key === key), trig = trigOf(r);
+  if (!r || !trig || runNowState.get(key) === "starting" || !canChat()) return;
+  runNowState.set(key, "starting"); render();
+  try {
+    const bin = await findClaude();
+    const res = await runClaude(bin, ["-p", "--model", "haiku", "--output-format", "json", "--strict-mcp-config", "--max-turns", "6",
+      "--allowedTools", "RemoteTrigger,ToolSearch", "--disallowedTools", "Bash,Read,Write,Edit,WebFetch,WebSearch", "--",
+      `Load the RemoteTrigger tool with ToolSearch (query "select:RemoteTrigger"), then call RemoteTrigger exactly once with action "run" and trigger_id "${trig}". Do nothing else. Reply with exactly one line: OK if the call returned HTTP 200, otherwise ERROR followed by a short reason.`]);
+    let said = ""; try { said = String(JSON.parse(res.out.trim()).result || "").trim(); } catch {}
+    if (res.code !== 0 || !/^OK\b/.test(said)) throw new Error((said || res.err || res.out || "claude exited " + res.code).trim().slice(0, 160));
+    lsSet("runnow:" + key, String(Date.now()));
+    runNowState.delete(key); menuOpen = false;
+    pollSoonFor(3*36e5);
+  } catch (e){
+    const raw = String(e && e.message || e);
+    runNowState.set(key, noAccess(e) ? NO_ACCESS : /^ENOTSUP\b/.test(raw) ? WINDOW_HIDDEN : "Not started: " + raw.slice(0, 180));
+  }
+  render(); checkAccess();
+}
+let runWatch = null;
+function pollSoonFor(ms){ // check Drive every minute until the run reports
+  clearInterval(runWatch); const until = Date.now() + ms;
+  runWatch = setInterval(() => { if (Date.now() > until) clearInterval(runWatch); else refresh(); }, 6e4);
 }
 async function sendToRun(sid, text, opts){
   text = String(text || "").trim();
@@ -1184,10 +1227,13 @@ function render(){
     const pastSlots = slots(r, now - 7*864e5, 8).filter(t => t <= now), lastSlot = pastSlots[pastSlots.length-1] || 0;
     const sinceLastRun = !reportedToday && reportedAt && r.days.length < 7 && reportedAt >= lastSlot - 6*36e5 && now - reportedAt < 8*864e5;
     const dueEarlierToday = todaySlots.some(t => t < now - 3*36e5);
-    const firstDue = configCreated(r.key); // don't flag runs that were due before the routine was added
-    if (reportedToday || sinceLastRun) today.push({r, f, e, older: !reportedToday, status: (e && !e.error && STATUS_LABEL[e.status]) ? e.status : "worked"});
+    const firstDue = scheduleSince(r.key); // don't flag runs that were due before the routine was added or its schedule changed
+    const startedAt = Number(lsGet("runnow:" + r.key) || 0), running = startedAt && now - startedAt < 3*36e5 && !(reportedAt && reportedAt > startedAt);
+    if (running) today.push({r, f:null, e:null, status:"running", startedAt});
+    else if (reportedToday || sinceLastRun) today.push({r, f, e, older: !reportedToday, status: (e && !e.error && STATUS_LABEL[e.status]) ? e.status : "worked"});
     else if (dueEarlierToday && lastFetch && todaySlots.some(t => t < now - 3*36e5 && t > firstDue)) today.push({r, f:null, e:null, status:"missed"});
     if (next && (!reportedToday || todaySlots.some(t => t > now))) coming.push({r, next});
+    if (!today.some(x => x.r === r)) today.push({r, f, e, older: true, idle: true, next, status: (e && !e.error && STATUS_LABEL[e.status] && e.status !== "missed") ? e.status : "idle"});
   }
 
   const scheduledToday = routines.filter(r => slots(r, now, 1).some(t => sameLocalDay(t, now)) || today.some(x => x.r === r && !x.older)).length;
@@ -1213,8 +1259,8 @@ function render(){
   if (!today.length){
     setHtml($("feed"), lastFetch ? `<div class="note"><p>${files.length ? "Nothing has reported yet today." : "No results yet. Each routine appears here after its next run."} Upcoming runs are listed below.</p></div>` : "");
   } else {
-    const order = {failed:0, missed:1, worked:2, nothing_new:3};
-    today.sort((a,b) => (a.older - b.older) || order[a.status]-order[b.status]);
+    const order = {failed:0, missed:1, running:2, worked:3, nothing_new:4, idle:5};
+    today.sort((a,b) => (a.older - b.older) || (!!a.idle - !!b.idle) || order[a.status]-order[b.status]);
     setHtml($("feed"), `<div class="group">${today.map(rowHtml).join("")}</div>`);
   }
   $("upwrap").hidden = !coming.length;
@@ -1222,6 +1268,7 @@ function render(){
     `<div class="u"><span style="color:var(--${c.r.tint})">${esc(c.r.name)}</span><b>${esc(fmtWhen(c.next))}</b></div>`).join(""));
   footer();
 }
+function scheduleSince(key){ const n = configFiles.find(f => configKeyOf(f.title) === key); return n ? Date.parse(n.createdTime) || configCreated(key) : configCreated(key); } // configFiles is newest first
 function configCreated(key){
   const all = configFiles.filter(f => configKeyOf(f.title) === key);
   const oldest = all[all.length-1];
@@ -1338,7 +1385,7 @@ function claudeLink(web, label, cls, style, extra){
 function viewOf(x){
   const {r, f, e, status} = x;
   const ok = e && !e.error;
-  const headline = status === "missed" ? `${r.name} hasn't reported today` : ok ? (e.headline || r.name) : (e && e.error ? "Result file couldn't be read" : "Loading…");
+  const headline = !f && x.idle ? "No result yet" : status === "running" ? `${r.name} is running now` : status === "missed" ? `${r.name} hasn't reported today` : ok ? (e.headline || r.name) : (e && e.error ? "Result file couldn't be read" : "Loading…");
   const at = ok && e.finished_at ? Date.parse(e.finished_at) : f ? Date.parse(f.createdTime) : 0;
   const when = !at ? "" : x.older ? fmtWhen(at) : fmtTime(at);
   // If the run reported its own conversation link, messages and the run button go to that run.
@@ -1351,10 +1398,10 @@ function viewOf(x){
     needsYou: (items.length && !picksSent && !applied) || (sid && unread(sid))};
 }
 function rowHtml(x){
-  const v = viewOf(x), bad = v.status === "failed" || v.status === "missed";
+  const v = viewOf(x), bad = v.status === "failed" || v.status === "missed" || v.status === "running";
   return `<button type="button" class="row" data-open="${esc(v.r.key)}">
     <span class="ico" style="background:var(--${v.r.tint})">${ICONS[v.r.icon]}</span>
-    <span class="txt"><span class="big">${esc(v.headline)}</span><span class="sm">${esc(v.r.name)}${v.when ? " · " + esc(v.when) : ""}${bad ? ` · <span class="st ${v.status}">${STATUS_LABEL[v.status]}</span>` : ""}</span></span>
+    <span class="txt"><span class="big${x.idle ? " dimtxt" : ""}">${esc(v.headline)}</span><span class="sm">${esc(v.r.name)}${v.when ? " · " + esc(v.when) : ""}${x.idle && x.next ? " · Next run " + esc(fmtWhen(x.next)) : ""}${bad ? ` · <span class="st ${v.status}">${STATUS_LABEL[v.status]}</span>` : ""}</span></span>
     ${v.needsYou ? `<i class="dotnew" aria-label="Waiting for you"></i>` : ""}<em class="chev" aria-hidden="true">›</em>
   </button>`;
 }
@@ -1411,6 +1458,7 @@ function menuHtml(v){
   return `<div class="menu links">
     ${v.runUrl ? claudeLink(v.runUrl, "Open run", "btn") : ""}
     ${v.r.url ? claudeLink(v.r.url, "Open routine", "btn") : ""}
+    ${trigOf(v.r) && canChat() && !["missed","failed","running"].includes(v.status) ? menuRunHtml(v.r) : ""}
     ${links}
     ${v.f && safeUrl(v.f.viewUrl) ? `<a href="${esc(v.f.viewUrl)}" target="_blank" rel="noopener">Raw result</a>` : ""}
     ${hist ? `<div class="hist">Recent runs ${hist}</div>` : ""}
@@ -1418,16 +1466,19 @@ function menuHtml(v){
 }
 function detailHtml(x){
   const v = viewOf(x), {r, status} = v;
-  const details = status === "missed"
+  const details = x.idle && !x.f ? (x.next ? `Its next run is ${fmtWhen(x.next)}. Its result shows up here after that.` : "") : status === "running"
+    ? `Started from here at ${fmtTime(x.startedAt)}. Its result shows up here when it finishes, usually in 15 to 30 minutes.`
+    : status === "missed"
     ? "It was due earlier today. If it runs on your computer, the computer may have been asleep; it usually catches up when it wakes."
     : v.ok ? String(v.e.details || "") : "";
   const dock = picksHtml(v) + (v.sid ? chatHtml(v.sid)
     : `${r.cta && status === "worked" ? claudeLink(r.cta.url, esc(r.cta.label), "cta wide") : ""}${status === "missed" || !v.ok ? "" : `<p class="sm center">No message box yet: this routine doesn't report its run link.</p>`}`);
   return `<div class="nav"><button type="button" class="textbtn back" data-act="back">‹ Today</button><span class="navr"><button type="button" class="textbtn" data-act="refresh">${refreshing ? "Refreshing…" : "Refresh"}</button><button type="button" class="textbtn more-btn" data-act="menu" aria-label="More" aria-expanded="${menuOpen}">•••</button></span></div>
     ${menuOpen ? menuHtml(v) : ""}
-    <div><h2 class="title">${esc(r.name)}</h2><p class="sm">${v.when ? esc(v.when) : ""}${status === "failed" || status === "missed" ? ` · <span class="st ${status}">${STATUS_LABEL[status]}</span>` : ""}</p></div>
+    <div><h2 class="title">${esc(r.name)}</h2><p class="sm">${v.when ? esc(v.when) : ""}${status === "failed" || status === "missed" || status === "running" ? ` · <span class="st ${status}">${STATUS_LABEL[status]}</span>` : ""}</p></div>
     <p class="head">${esc(v.headline)}</p>
     ${details ? `<p class="details">${esc(details)}</p>` : ""}
+    ${status === "missed" || status === "failed" ? runNowHtml(r) : ""}
     ${jobsHtml(v)}
     ${isOutreachRoutine(r) ? outreachPeopleHtml() : ""}
     <div class="dock">${dock}</div>`;
@@ -1561,6 +1612,11 @@ document.addEventListener("click", async ev => {
     if (act === "unapply") return unmarkApplied(key, b.dataset.sid, Number(b.dataset.n));
     if (act === "tell") return tellLog(key, b.dataset.sid);
     if (act === "back") return closeRoutine();
+    if (act === "runnow") return runNow(key);
+    if (act === "menurun"){
+      if (confirmRun !== key){ confirmRun = key; render(); setTimeout(() => { if (confirmRun === key){ confirmRun = null; render(); } }, 5000); return; }
+      confirmRun = null; return runNow(key);
+    }
     if (act === "stats"){ listScroll = window.scrollY; navigate("push", () => { current = null; statsView = {filter: key || null, all: false}; render(); window.scrollTo(0, 0); }); return; }
     if (act === "company"){ listScroll = window.scrollY; navigate("push", () => { current = null; statsView = {company: key, all: false}; render(); window.scrollTo(0, 0); }); return; }
     if (act === "fixoa") return fixOA(key, b.dataset.kind, b.dataset.how);
