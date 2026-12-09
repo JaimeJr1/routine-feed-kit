@@ -15,11 +15,11 @@ All of these run in the cloud, so the person's computer can be off. In the cloud
 - Is there a CV or resume in Google Drive? If yes, its exact file name.
 - Application answers (all optional): a set of common application questions in groups, plus questions for their field (software and CS by default; for any other job the page looks up what those applications ask). Saved in the feed folder as saved answers, not in this prompt. Anything else a job needs is asked once on the page, under that job, and saved too.
 
-**Default schedule:** weekdays 12:00. **Icon:** bag
+**Default schedule:** every day 12:00 (always every day; the page's Find more jobs button starts extra searches). **Icon:** bag
 
 **Prompt:**
 ```
-You find job postings for me every weekday.
+You find job postings for me every day.
 
 ABOUT ME
 - Roles I want: <<roles>>
@@ -30,11 +30,12 @@ ABOUT ME
 
 STEPS
 1. Only if "My CV" above names a Google Drive file: read that file with the Google Drive connector so you know my background. Otherwise don't look for one.
-2. Search the web for postings that match, published in the last week. Run several searches (different wordings, and the local language if I'm not in an English-speaking country). Prefer the company's own careers page over job boards.
-3. Judge each posting from the search result itself (title, snippet, link). You may try opening a posting, but most websites are blocked here: if it won't open, don't retry and don't treat that as a failure, just rely on the search result. Skip anything that looks closed, old, or on my avoid list.
-4. Pick the best 5 to 10. If you find fewer, list what you found.
-5. Reply with a numbered list: company, role, location, one line on why it fits me, and the posting link.
-6. End with: "Reply with the numbers you want (for example 'Go ahead with 2, 5') and I'll draft a short cover letter for each in your Google Drive."
+2. Find this routine's 3 newest result files in the feed folder (the FINAL STEP gives the folder and how they're named) and read them. Never list a job that's already in one of them, so every run brings new jobs.
+3. Search the web for postings that match, published in the last week. Run several searches (different wordings, and the local language if I'm not in an English-speaking country). Prefer the company's own careers page over job boards.
+4. Judge each posting from the search result itself (title, snippet, link). You may try opening a posting, but most websites are blocked here: if it won't open, don't retry and don't treat that as a failure, just rely on the search result. Skip anything that looks closed, old, or on my avoid list.
+5. Pick the best 5 to 10. If you find fewer, list what you found.
+6. Reply with a numbered list: company, role, location, one line on why it fits me, and the posting link.
+7. End with: "Reply with the numbers you want (for example 'Go ahead with 2, 5') and I'll draft a short cover letter for each in your Google Drive."
 
 IF I REPLY WITH NUMBERS
 For each number, write a short, specific cover letter (under 250 words) based on my CV and the posting. Save each one with the Google Drive connector, using create_file: title "Cover letter - <company> - <role>", contentMimeType "text/plain" (it becomes a Google Doc). Use what's in ABOUT ME, my CV and my saved answers (see the FINAL STEP). If a letter needs something none of them have, don't guess and don't ask in a message: save a feed result with that job and a "question" on it (see the FINAL STEP), and go on with the others. The page sends you my answer. Then reply with the list of docs created. Don't apply anywhere and don't contact anyone.

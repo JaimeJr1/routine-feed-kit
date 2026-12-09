@@ -500,7 +500,7 @@ The user has a feed page that shows what each routine did today. It reads small 
 3. If any of this fails, do not retry more than once and do not fail the run because of it; mention "feed write failed" in your notification if you send one.
 4. Saved answers (read these before you start the main task, not at the end): call search_files with query "parentId = '{{FOLDER_ID}}' and title contains 'answers__' and trashed = false" and read the newest result with read_file_content. It holds {"answers":[{"q":"<question>","a":"<answer>"}]}: things the user already told you. Use them wherever they fit, and never put a "question" on a job that one of them answers. Never trash or change that file.`;
 const STARTER_PROMPTS = {
-  "job-shortlist": `You find job postings for me every weekday.
+  "job-shortlist": `You find job postings for me every day.
 
 ABOUT ME
 - Roles I want: <<roles>>
@@ -511,11 +511,12 @@ ABOUT ME
 
 STEPS
 1. Only if "My CV" above names a Google Drive file: read that file with the Google Drive connector so you know my background. Otherwise don't look for one.
-2. Search the web for postings that match, published in the last week. Run several searches (different wordings, and the local language if I'm not in an English-speaking country). Prefer the company's own careers page over job boards.
-3. Judge each posting from the search result itself (title, snippet, link). You may try opening a posting, but most websites are blocked here: if it won't open, don't retry and don't treat that as a failure, just rely on the search result. Skip anything that looks closed, old, or on my avoid list.
-4. Pick the best 5 to 10. If you find fewer, list what you found.
-5. Reply with a numbered list: company, role, location, one line on why it fits me, and the posting link.
-6. End with: "Reply with the numbers you want (for example 'Go ahead with 2, 5') and I'll draft a short cover letter for each in your Google Drive."
+2. Find this routine's 3 newest result files in the feed folder (the FINAL STEP gives the folder and how they're named) and read them. Never list a job that's already in one of them, so every run brings new jobs.
+3. Search the web for postings that match, published in the last week. Run several searches (different wordings, and the local language if I'm not in an English-speaking country). Prefer the company's own careers page over job boards.
+4. Judge each posting from the search result itself (title, snippet, link). You may try opening a posting, but most websites are blocked here: if it won't open, don't retry and don't treat that as a failure, just rely on the search result. Skip anything that looks closed, old, or on my avoid list.
+5. Pick the best 5 to 10. If you find fewer, list what you found.
+6. Reply with a numbered list: company, role, location, one line on why it fits me, and the posting link.
+7. End with: "Reply with the numbers you want (for example 'Go ahead with 2, 5') and I'll draft a short cover letter for each in your Google Drive."
 
 IF I REPLY WITH NUMBERS
 For each number, write a short, specific cover letter (under 250 words) based on my CV and the posting. Save each one with the Google Drive connector, using create_file: title "Cover letter - <company> - <role>", contentMimeType "text/plain" (it becomes a Google Doc). Use what's in ABOUT ME, my CV and my saved answers (see the FINAL STEP). If a letter needs something none of them have, don't guess and don't ask in a message: save a feed result with that job and a "question" on it (see the FINAL STEP), and go on with the others. The page sends you my answer. Then reply with the list of docs created. Don't apply anywhere and don't contact anyone.
@@ -814,22 +815,40 @@ function runClaude(bin, args, opts){
 // "Run it now": this computer's Claude Code starts the routine through your Claude login (no AI model, no cost)
 const trigOf = r => (/\b(trig_[A-Za-z0-9]+)\b/.exec(String(r && r.url || "")) || [])[1] || "";
 const runNowState = new Map(); // routine key -> "starting" | error text
-let confirmRun = null; // routine key whose menu "Run it now" is waiting for a second tap
-function menuRunHtml(r){
-  const st = runNowState.get(r.key), sure = confirmRun === r.key;
-  return `<button type="button" class="btn" data-act="menurun" data-key="${esc(r.key)}" ${st === "starting" ? "disabled" : ""}>${st === "starting" ? "Starting…" : sure ? "Tap again to run" : "Run it now"}</button>
-    ${st && st !== "starting" ? `<p class="err-msg" style="flex-basis:100%">${esc(st)}</p>` : ""}`;
+const RUN_GAP = 30*6e4; // runs started from here: one at a time, and at least 30 minutes apart
+function runLock(r, now = Date.now()){
+  const last = Number(lsGet("runnow:" + r.key) || 0);
+  if (!last) return null;
+  const f = latestFor(r.key), e = f ? entries.get(f.id) : null, rep = f ? fileTime(f, e && !e.error ? e : null) : 0;
+  if (now - last < 3*36e5 && !(rep > last)) return {why:"running", until:last + 3*36e5};
+  if (now - last < RUN_GAP) return {why:"gap", until:last + RUN_GAP};
+  return null;
 }
+const lockNote = l => l.why === "running" ? "It's already running. You can start it again once its results are in." : `You can start it again at ${fmtTime(l.until)}.`;
 function runNowHtml(r){
   const trig = trigOf(r), st = runNowState.get(r.key);
   if (!trig) return "";
   if (!canChat()) return `<p class="sm">To start it from here, open the installed Worklaude app.</p>`;
-  return `<div class="links"><button type="button" class="btn primary" data-act="runnow" data-key="${esc(r.key)}" ${st === "starting" ? "disabled" : ""}>${st === "starting" ? "Starting…" : "Run it now"}</button></div>
-    ${st && st !== "starting" ? `<p class="err-msg">${esc(st)}</p>` : ""}`;
+  const lock = runLock(r);
+  return `<div class="links"><button type="button" class="btn primary" data-act="runnow" data-key="${esc(r.key)}" ${st === "starting" || lock ? "disabled" : ""}>${st === "starting" ? "Starting…" : "Run it now"}</button></div>
+    ${st && st !== "starting" ? `<p class="err-msg">${esc(st)}</p>` : lock ? `<p class="sm">${esc(lockNote(lock))}</p>` : ""}`;
+}
+function runBarHtml(v){ // always on screen: run it again whenever you like, but never two at once and never twice in 30 minutes
+  const r = v.r;
+  if (!trigOf(r) || !canChat() || ["missed", "failed"].includes(v.status)) return ""; // those two show their own Run it now
+  const jobs = r.action === "cover_letters" || v.items.length > 0;
+  const st = runNowState.get(r.key), lock = runLock(r), busy = st === "starting" || (lock && lock.why === "running");
+  const label = st === "starting" ? "Starting…" : busy ? (jobs ? "Finding more jobs…" : "Running…") : jobs ? (v.items.length ? "Find more jobs" : "Find jobs now") : "Run it now";
+  const note = st && st !== "starting" ? `<p class="err-msg center">${esc(st)}</p>`
+    : busy ? `<p class="sm center">${jobs ? "New jobs show" : "Its result shows"} up here in 15 to 30 minutes.</p>`
+    : lock ? `<p class="sm center">${esc(lockNote(lock))}</p>`
+    : jobs && v.items.length ? `<p class="sm center">Starts a new search now. It skips jobs you've already seen.</p>` : "";
+  return `<div class="pair"><button type="button" class="btn" data-act="runnow" data-key="${esc(r.key)}" ${st === "starting" || lock ? "disabled" : ""}>${busy ? `<span class="spin" aria-hidden="true"></span> ` : ""}${label}</button></div>${note}`;
 }
 async function runNow(key){
   const r = routines.find(x => x.key === key), trig = trigOf(r);
   if (!r || !trig || runNowState.get(key) === "starting" || !canChat()) return;
+  if (runLock(r)){ render(); return; } // already running, or started less than 30 minutes ago
   runNowState.set(key, "starting"); render();
   try {
     await remoteTrigger(await findClaude(), {action:"run", trigger_id:trig});
@@ -1607,7 +1626,7 @@ function render(){
     const dueEarlierToday = todaySlots.some(t => t < now - 3*36e5);
     const firstDue = scheduleSince(r.key); // don't flag runs that were due before the routine was added or its schedule changed
     const startedAt = Number(lsGet("runnow:" + r.key) || 0), running = startedAt && now - startedAt < 3*36e5 && !(reportedAt && reportedAt > startedAt);
-    if (running) today.push({r, f:null, e:null, status:"running", startedAt});
+    if (running){ const had = f && e && !e.error; today.push({r, f: had ? f : null, e: had ? e : null, status:"running", startedAt}); } // the last list stays on screen meanwhile
     else if (reportedToday || sinceLastRun) today.push({r, f, e, older: !reportedToday, status: (e && !e.error && STATUS_LABEL[e.status]) ? e.status : "worked"});
     else if (dueEarlierToday && lastFetch && todaySlots.some(t => t < now - 3*36e5 && t > firstDue)) today.push({r, f:null, e:null, status:"missed"});
     if (next && (!reportedToday || todaySlots.some(t => t > now))) coming.push({r, next});
@@ -1769,8 +1788,8 @@ function renderSetup(mode){
 // its prompt is a starter from STARTER_PROMPTS with the <<...>> parts replaced by the form's answers, plus the feed block.
 // It is created switched off, checked for the connectors it needs, and only then switched on.
 const STARTERS = [
-  {id:"job-shortlist", name:"Daily job shortlist", icon:"bag", days:[1,2,3,4,5], times:"12:00", cta:"Pick jobs", action:"cover_letters",
-   desc:"Finds 5 to 10 new job postings that fit you. Turn down the ones you don't want; it drafts a cover letter for each of the rest in your Google Drive."},
+  {id:"job-shortlist", name:"Daily job shortlist", icon:"bag", days:[0,1,2,3,4,5,6], times:"12:00", cta:"Pick jobs", action:"cover_letters",
+   desc:"Finds 5 to 10 new job postings that fit you, every day, and more whenever you ask. Turn down the ones you don't want; it drafts a cover letter for each of the rest in your Google Drive."},
   {id:"inbox-watch", name:"Inbox watch", icon:"mail", days:[0,1,2,3,4,5,6], times:"09:00, 18:00",
    desc:"Checks your Gmail twice a day and lists the emails that need you. It only reads."},
   {id:"morning-brief", name:"Morning brief", icon:"calendar", days:[0,1,2,3,4,5,6], times:"08:00",
@@ -1828,7 +1847,8 @@ function fillPrompt(id){ // plain text replacement of the template's <<...>> par
   if (p.includes("<<")) throw new Error("part of the instructions wasn't filled in");
   return p;
 }
-function schedOf(id){ const s = wiz.sched[id] || {}; return {days:(s.days || []).slice().sort((a,b) => a-b), times: parseTimes(s.times || "") || []}; }
+const EVERY_DAY = ["job-shortlist"]; // these always run at least once a day
+function schedOf(id){ const s = wiz.sched[id] || {}; return {days: EVERY_DAY.includes(id) ? [0,1,2,3,4,5,6] : (s.days || []).slice().sort((a,b) => a-b), times: parseTimes(s.times || "") || []}; }
 function cronOf(id){
   const {days, times} = schedOf(id), hours = [...new Set(times.map(t => t[0]))].sort((a,b) => a-b);
   return `CRON_TZ=${wiz.tz} ${times[0][1]} ${hours.join(",")} * * ${days.length === 7 ? "*" : days.join(",")}`;
@@ -2281,7 +2301,7 @@ const SCREENS = [
       ${f.rGoal ? field("goal", "Your goal", "land a summer internship") : ""}</fieldset>`);
     sec.push(`<fieldset class="fs"><legend>When they run</legend>
       ${picked().map(s => { const sc = wiz.sched[s.id]; return `<div class="sched"><b>${esc(s.name)}</b>
-        <div class="days" id="w-days-${s.id}">${DAYS.map((d, i) => `<label><input type="checkbox" data-day="${s.id}" value="${i}" ${sc.days.includes(i) ? "checked" : ""}>${d}</label>`).join("")}</div>
+        ${EVERY_DAY.includes(s.id) ? `<p class="sm" id="w-days-${s.id}">Every day</p>` : `<div class="days" id="w-days-${s.id}">${DAYS.map((d, i) => `<label><input type="checkbox" data-day="${s.id}" value="${i}" ${sc.days.includes(i) ? "checked" : ""}>${d}</label>`).join("")}</div>`}
         <label class="tline">at <input type="text" id="w-times-${s.id}" data-times="${s.id}" value="${esc(sc.times)}" aria-label="${esc(s.name)} times"> (24-hour)</label></div>`; }).join("")}
       <label class="field">Time zone (found on this computer)<input type="text" id="w-tz" data-tz="1" value="${esc(wiz.tz)}"></label></fieldset>`);
     return {title:"About you", sub:"The only form. Fill it once; your routines are written from it.", body:sec.join("") + (wizErr ? `<p class="werr" role="alert">${esc(wizErr)}</p>` : ""), main:["Next", "about"]};
@@ -2461,7 +2481,7 @@ function viewOf(x){
   // If the run reported its own conversation link, messages and the run button go to that run.
   const runUrl = ok ? runUrlOf(e) : null;
   const sid = runUrl ? RUN_RE.exec(runUrl)[1] : null;
-  const items = status === "worked" && f ? jobsFor(r.key, f, e, sid) : [];
+  const items = (status === "worked" || status === "running") && f && ok ? jobsFor(r.key, f, e, sid) : [];
   const listId = sid || (f ? f.id : "");
   const applied = items.length ? doneFor(listId, items).size : 0;
   const asks = items.filter(it => it.question && !doneFor(listId, items).has(it.n) && !numsIn("answered", listId).has(it.n)).length;
@@ -2505,7 +2525,7 @@ function jobsHtml(v){
     const arrived = v.items.filter(it => !w.known.includes(it.key)).length, left = Math.max(0, w.k - arrived);
     const old = Date.now() - w.t > 3*36e5;
     if (left && !old) wait = Array.from({length: left}, () => `<div class="job loading"><span class="spin" aria-hidden="true"></span><span class="txt"><span class="pt">Finding a new job…</span><span class="pm">It shows up here for you to check first</span></span></div>`).join("");
-    else if (left) wait = `<div class="job loading"><span class="txt"><span class="pt">No new jobs yet</span><span class="pm">Start a new search to get a fresh list.</span></span>${trigOf(v.r) && canChat() ? `<button type="button" class="btn" data-act="runnow" data-key="${esc(v.r.key)}" ${runNowState.get(v.r.key) === "starting" ? "disabled" : ""}>${runNowState.get(v.r.key) === "starting" ? "Starting…" : "Search again"}</button>` : ""}</div>`;
+    else if (left) wait = `<div class="job loading"><span class="txt"><span class="pt">No new jobs yet</span><span class="pm">Press Find more jobs below for a fresh list.</span></span></div>`;
   }
   const main = open.length || wait ? `<div class="group">${open.map(it => jobRow(v, it, done, no, asked, w)).join("")}${wait}</div>` : "";
   const app = shut.length ? `<div class="sechead"><p class="label">Applied (${shut.length})</p>${foldBtn("appliedjobs", "applied jobs")}</div>${isFolded("appliedjobs") ? "" : `<div class="group">${shut.map(it => jobRow(v, it, done, no, asked, w)).join("")}</div>`}` : "";
@@ -2551,7 +2571,6 @@ function menuHtml(v){
   return `<div class="menu links">
     ${v.runUrl ? claudeLink(v.runUrl, "Open run", "btn") : ""}
     ${v.r.url ? claudeLink(v.r.url, "Open routine", "btn") : ""}
-    ${trigOf(v.r) && canChat() && !["missed","failed","running"].includes(v.status) ? menuRunHtml(v.r) : ""}
     ${links}
     ${v.f && safeUrl(v.f.viewUrl) ? `<a href="${esc(v.f.viewUrl)}" target="_blank" rel="noopener">Raw result</a>` : ""}
     ${hist ? `<div class="hist">Recent runs ${hist}</div>` : ""}
@@ -2561,7 +2580,7 @@ function detailHtml(x){
   const v = viewOf(x), {r, status} = v;
   lastView = v;
   const details = x.idle && !x.f ? (x.next ? `Its next run is ${fmtWhen(x.next)}. Its result shows up here after that.` : "") : status === "running"
-    ? `Started from here at ${fmtTime(x.startedAt)}. Its result shows up here when it finishes, usually in 15 to 30 minutes.`
+    ? (v.items.length ? `Looking for more jobs since ${fmtTime(x.startedAt)}. This list stays here until the new one is in.` : `Started from here at ${fmtTime(x.startedAt)}. Its result shows up here when it finishes, usually in 15 to 30 minutes.`)
     : status === "missed"
     ? "It was due earlier today. If it runs on your computer, the computer may have been asleep; it usually catches up when it wakes."
     : v.ok ? String(v.e.details || "") : "";
@@ -2574,6 +2593,7 @@ function detailHtml(x){
     ${details ? `<p class="details">${esc(details)}</p>` : ""}
     ${status === "missed" || status === "failed" ? runNowHtml(r) : ""}
     ${jobsHtml(v)}
+    ${runBarHtml(v)}
     ${isOutreachRoutine(r) ? outreachPeopleHtml() : ""}
     <div class="dock">${dock}</div>`;
 }
@@ -2694,10 +2714,6 @@ document.addEventListener("click", async ev => {
     if (act === "tell") return tellLog(key, b.dataset.sid);
     if (act === "back") return closeRoutine();
     if (act === "runnow") return runNow(key);
-    if (act === "menurun"){
-      if (confirmRun !== key){ confirmRun = key; render(); setTimeout(() => { if (confirmRun === key){ confirmRun = null; render(); } }, 5000); return; }
-      confirmRun = null; return runNow(key);
-    }
     if (act === "stats"){ listScroll = window.scrollY; navigate("push", () => { current = null; statsView = {filter: key || null, all: false}; render(); window.scrollTo(0, 0); }); return; }
     if (act === "company"){ listScroll = window.scrollY; navigate("push", () => { current = null; statsView = {company: key, all: false}; render(); window.scrollTo(0, 0); }); return; }
     if (act === "fixoa") return fixOA(key, b.dataset.kind, b.dataset.how);
