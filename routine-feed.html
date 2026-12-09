@@ -163,6 +163,23 @@ main.in-detail .center-col>:not(#detail):not(#notice):not(#access){display:none}
 .job>a,.job>div{display:flex;gap:10px;align-items:center;flex:1;min-width:0;color:var(--fg);text-decoration:none}
 .job input{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;margin:0;border:1.5px solid var(--faint);border-radius:50%;display:grid;place-content:center;cursor:pointer}
 .job input:checked{background:var(--accent);border-color:var(--accent)}
+.job .nope{flex:none;width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--faint);display:grid;place-content:center;cursor:pointer;padding:0;transition:transform .16s cubic-bezier(.32,.72,0,1),background-color .2s,color .2s}
+.job .nope svg{width:17px;height:17px}
+.job .nope:active{transform:scale(.88)}
+.job .nope.on{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.job.noped>a,.job.noped>div{opacity:.42}
+.job.noped>a .pt,.job.noped>div .pt{text-decoration:line-through}
+.job.loading .txt{opacity:.75}
+.spin{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spin{animation-duration:3s}}
+.job .newtag{color:var(--green);font-size:12px;font-weight:600;margin-left:6px}
+.ask{display:flex;flex-direction:column;gap:6px;padding:0 0 12px 0}
+.ask .q{font-size:13px;color:var(--fg);margin:0}
+.ask textarea{width:100%;box-sizing:border-box;min-height:44px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:15px/1.35 var(--body);background:var(--card);color:var(--fg)}
+.ask .btn{align-self:flex-start;padding:6px 14px}
+.job .asked{color:var(--accent);font-size:12px;font-weight:600;margin-left:6px}
+.why textarea{width:100%;box-sizing:border-box;min-height:56px;resize:vertical;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:15px/1.35 var(--body);background:var(--card);color:var(--fg)}
 .job input:checked::after{content:"✓";color:#fff;font:700 13px/1 var(--body)}
 .pt{font-weight:600;font-size:14.5px}
 .pm{font-size:13px;color:var(--muted)}
@@ -481,12 +498,17 @@ function picksFor(id){ try { return new Set(JSON.parse(localStorage.getItem("pic
 function savePicks(id, set){ try { localStorage.setItem("picks:" + id, JSON.stringify([...set])); } catch {} }
 function itemsOf(e){
   if (!e || e.error || !Array.isArray(e.items)) return [];
-  return e.items.slice(0, 40).map((it, i) => ({
-    n: Number.isInteger(it && it.n) ? it.n : i + 1,
-    company: String((it && it.company) || "").slice(0, 60), role: String((it && it.role) || "").slice(0, 90),
-    location: String((it && it.location) || "").slice(0, 60), note: String((it && it.note) || "").slice(0, 80),
-    fit: String((it && it.fit) || "").slice(0, 140), url: safeUrl(it && it.url)
-  })).filter(it => it.company || it.role);
+  return e.items.slice(0, 60).map((it, i) => {
+    const note = String((it && it.note) || "");
+    return {
+      n: Number.isInteger(it && it.n) ? it.n : i + 1,
+      company: String((it && it.company) || "").slice(0, 60), role: String((it && it.role) || "").slice(0, 90),
+      location: String((it && it.location) || "").slice(0, 60), note: note.slice(0, 120),
+      fit: String((it && it.fit) || "").slice(0, 140), url: safeUrl(it && it.url),
+      status: String((it && it.status) || "").toLowerCase().replace(/[^a-z_]/g, "").slice(0, 20),
+      question: String((it && it.question) || (/^needs:\s*(.+)/i.exec(note) || [])[1] || "").slice(0, 240)
+    };
+  }).filter(it => it.company || it.role);
 }
 let lastFetch = null, problem = null, manageOpen = false, formState = null; // formState: {editing:key|null, block:null|string}
 let installState = null;    // desktop install: "app" (running as the app) | "installed" | "available" | "unavailable" | null (unknown)
@@ -494,6 +516,8 @@ let copiedKey = null;       // routine whose paste block was just copied from th
 function lsGet(k){ try { return localStorage.getItem(k); } catch { return null; } }
 function lsSet(k, v){ try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
 
+// When a result really arrived: the run's own finished_at, but never later than the file's Drive time (runs sometimes guess the clock wrong)
+function fileTime(f, e){ const made = Date.parse(f.createdTime) || 0, said = e && !e.error ? Date.parse(e.finished_at) : NaN; return said && said < made ? said : made; }
 function latestFor(key){ return files.find(f => keyOf(f.title) === key) || null; }
 
 // --- talking to a run -------------------------------------------------------
@@ -639,6 +663,108 @@ async function sendToRun(sid, text, opts){
   checkAccess();
   return delivered;
 }
+// Every job counts as wanted unless it gets a thumbs down. One button asks the run to apply to those and to find
+// replacements for the thumbs-down ones. Replacements show up here (a loading row until then) and wait for a go-ahead.
+// A run can save several result files. Jobs are kept by url across all of that run's files: a file with no items changes nothing.
+const THUMB_DOWN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>`;
+let lastView = null; // the routine screen last drawn
+const runUrlOf = e => e && !e.error ? ([e.run_url].concat((Array.isArray(e.links) ? e.links : []).map(l => l && l.url)).find(u => typeof u === "string" && RUN_RE.test(u)) || null) : null;
+const runSidOf = e => { const u = runUrlOf(e); return u ? RUN_RE.exec(u)[1] : null; };
+const jobKey = it => it.url ? String(it.url).toLowerCase().replace(/[?#].*$/, "").replace(/\/+$/, "") : (String(it.company) + "|" + String(it.role)).toLowerCase().replace(/\s+/g, " ").trim();
+const DONE_STATUS = ["applied", "submitted", "filled"];
+function jobsFor(key, f, e, sid){
+  const out = new Map();
+  const mine = files.filter(g => keyOf(g.title) === key), top = f ? Date.parse(f.createdTime) : 0;
+  const list = sid ? mine.filter(g => top - Date.parse(g.createdTime) < 4*864e5).slice(0, 7).reverse() : [f];
+  for (const g of list){
+    const ge = g === f ? e : entries.get(g.id);
+    if (!ge || ge.error || ge.status !== "worked" || (sid && runSidOf(ge) !== sid)) continue;
+    for (const it of itemsOf(ge)){
+      const k = jobKey(it), old = out.get(k);
+      if (!old){ out.set(k, {...it, key: k}); continue; }
+      for (const [a, b] of Object.entries(it)) if (a !== "n" && b) old[a] = b;
+    }
+  }
+  const seen = new Set(), all = [...out.values()];
+  let top2 = Math.max(0, ...all.map(it => it.n));
+  for (const it of all){ if (seen.has(it.n)) it.n = ++top2; seen.add(it.n); }
+  return all;
+}
+// Jobs already sent to the run to apply to. Older pages sent "Go ahead with 1, 2."; count those too.
+function askedFor(id, sid){
+  const set = numsIn("asked", id);
+  if (sid) for (const m of loadChat(sid)){ const g = /^Go ahead with ([\d, ]+)\.$/.exec(m.text); if (g) g[1].split(",").map(Number).filter(Number.isInteger).forEach(n => set.add(n)); }
+  return set;
+}
+const doneFor = (id, items) => { const set = numsIn("applied", id); items.forEach(it => { if (DONE_STATUS.includes(it.status)) set.add(it.n); }); return set; };
+function toggleNope(id, n){
+  const no = numsIn("nope", id);
+  no.has(n) ? no.delete(n) : no.add(n);
+  saveNums("nope", id, no); render();
+  const b = document.querySelector(`.nope[data-n="${n}"]`); if (b && no.has(n)) pop(b);
+}
+const dislikesPath = () => APPLICATIONS_CSV ? APPLICATIONS_CSV.replace(/[^/]*$/, "job_dislikes.md") : ""; // read when used: APPLICATIONS_CSV is set further down
+async function logDislikes(jobs, why){ // kept on this computer so future shortlists can skip roles like these
+  const JOB_DISLIKES = dislikesPath();
+  if (!JOB_DISLIKES || !canChat() || !jobs.length) return false;
+  try {
+    const old = (await desk.fs.exists(JOB_DISLIKES)) ? await desk.fs.readFile(JOB_DISLIKES, "utf8") : "# Jobs I said no to\nRead this before every shortlist and skip roles like these.\n";
+    const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    const add = jobs.map(it => `- ${day}: ${it.company} — ${it.role}${it.location ? " (" + it.location + ")" : ""}${why ? ". Why: " + why.replace(/\s+/g, " ") : ""}`).join("\n");
+    await desk.fs.writeFile(JOB_DISLIKES, old.replace(/\s*$/, "\n") + add + "\n", "utf8");
+    return true;
+  } catch { return false; }
+}
+// Replacements being looked for: {t, k, known:[job keys on screen when asked]}
+function swapWait(id){ try { const w = JSON.parse(lsGet("swapwait:" + id) || "null"); return w && Array.isArray(w.known) ? w : null; } catch { return null; } }
+// What is left to send: jobs to apply to, and thumbs-down jobs not yet replaced
+function planOf(v){
+  const id = v.listId, done = doneFor(id, v.items), no = numsIn("nope", id), asked = askedFor(id, v.sid), noTold = numsIn("nopetold", id);
+  return {
+    go: v.items.filter(it => !done.has(it.n) && !no.has(it.n) && !asked.has(it.n) && it.status !== "skipped"),
+    swap: v.items.filter(it => no.has(it.n) && !noTold.has(it.n) && !done.has(it.n) && !asked.has(it.n))
+  };
+}
+const SCHEMA_NOTE = `In that file, "items" can hold just the new jobs; the page keeps the rest. Each item: n (a new number after the highest one on the list), company, role, location, url, fit, note.`;
+function planMsg(v, plan, why, logged){
+  const nums = plan.go.map(it => it.n).join(", "), k = plan.swap.length;
+  if (!k) return `Go ahead with ${nums}.`;
+  const list = plan.swap.map(it => `${it.n}. ${it.company}, ${it.role}`).join("; ");
+  return `I don't want these jobs from your list: ${list}. ${why ? "Why: " + why.replace(/[.!?\s]*$/, ".") : "I didn't say why, so work out what they have in common."} ` +
+    `${plan.go.length ? `Go ahead with ${nums}. Before you start on those, f` : "F"}ind ${k} other job${k === 1 ? "" : "s"} to replace them that avoid this, checked the same way as the rest of the list, and save them right away as a new result file for this routine with status "worked". ${SCHEMA_NOTE} ` +
+    `Do not fill or submit anything for the new ones; they show up on my page and I'll give the go-ahead there. ` +
+    `${logged ? "I added the ones I don't want to job_dislikes.md next to my application log; read it before every shortlist and skip roles like these." : "Keep this in mind for future lists."}`;
+}
+async function sendPlan(id){
+  const v = lastView;
+  if (!v || v.listId !== id || !v.sid) return;
+  const plan = planOf(v);
+  if (!plan.go.length && !plan.swap.length) return;
+  const why = String(drafts.get("why:" + id) || "").trim().slice(0, 600);
+  const logged = await logDislikes(plan.swap, why);
+  const show = [plan.go.length ? `Apply to ${plan.go.map(it => it.n).join(", ")}.` : "",
+                plan.swap.length ? `Find ${plan.swap.length} other job${plan.swap.length === 1 ? "" : "s"} instead of ${plan.swap.map(it => it.n).join(", ")}.${why ? " Why: " + why.replace(/[.!?\s]*$/, ".") : ""}` : ""].filter(Boolean).join(" ");
+  const ok = await sendToRun(v.sid, planMsg(v, plan, why, logged), {chrome: OPEN_CHROME_ON_PICKS && plan.go.length > 0, show});
+  if (!ok) return;
+  const asked = askedFor(id, v.sid); plan.go.forEach(it => asked.add(it.n)); saveNums("asked", id, asked);
+  const told = numsIn("nopetold", id); plan.swap.forEach(it => told.add(it.n)); saveNums("nopetold", id, told);
+  if (plan.swap.length){
+    const w = swapWait(id), still = w ? Math.max(0, w.k - v.items.filter(it => !w.known.includes(it.key)).length) : 0;
+    lsSet("swapwait:" + id, JSON.stringify({t: Date.now(), k: plan.swap.length + still, known: v.items.map(it => it.key)}));
+    pollSoonFor(3*36e5);
+  }
+  drafts.delete("why:" + id); render();
+}
+// A question the run needs answered before it can fill a form
+async function answerJob(id, n){
+  const v = lastView, it = v && v.listId === id ? v.items.find(x => x.n === n) : null;
+  const text = String(drafts.get(`ans:${id}:${n}`) || "").trim().slice(0, 600);
+  if (!it || !text || !v.sid) return;
+  const ok = await sendToRun(v.sid, `Answer for ${n}. ${it.company}, ${it.role}. You asked: ${it.question} My answer: ${text.replace(/[.!?\s]*$/, ".")} Use it to fill that form now. Do not submit anything.`, {chrome: OPEN_CHROME_ON_PICKS, show: `${n}. ${it.company}: ${text}`});
+  if (!ok) return;
+  const a = numsIn("answered", id); a.add(n); saveNums("answered", id, a);
+  drafts.delete(`ans:${id}:${n}`); render();
+}
 // "I applied" is the user's own word. Rows are marked at once; the run is then asked to update the application log.
 let confirmAll = null; // result-file id whose "Applied to all" button is waiting for a second tap
 function numsIn(kind, id){ try { const a = JSON.parse(lsGet(kind + ":" + id) || "[]"); return new Set(Array.isArray(a) ? a.filter(Number.isInteger) : []); } catch { return new Set(); } }
@@ -707,7 +833,7 @@ async function refreshNow(){
 document.addEventListener("input", ev => { const i = ev.target; if (i && i.dataset && i.dataset.draft) drafts.set(i.dataset.draft, i.value); });
 document.addEventListener("keydown", ev => {
   const i = ev.target;
-  if (ev.key === "Enter" && !ev.isComposing && i && i.dataset && i.dataset.draft){ ev.preventDefault(); sendToRun(i.dataset.draft, i.value); }
+  if (ev.key === "Enter" && !ev.isComposing && i && i.tagName === "INPUT" && i.dataset && i.dataset.draft){ ev.preventDefault(); sendToRun(i.dataset.draft, i.value); }
 });
 // Redraws happen often as data arrives. Leaving unchanged parts alone stops flicker and lost scroll positions.
 const drawn = new WeakMap();
@@ -743,7 +869,7 @@ function drawDetail(html){
   const m = $("msgs"); if (m) m.scrollTop = atEnd ? m.scrollHeight : top;
   popNewBubbles();
   if (!sid) return;
-  const n = document.querySelector(`input[data-draft="${sid}"]`);
+  const n = document.querySelector(`[data-draft="${sid}"]`);
   if (n){ n.focus({preventScroll:true}); try { n.setSelectionRange(from, to); } catch {} }
 }
 function showScreen(detail){
@@ -1222,7 +1348,7 @@ function render(){
     const next = s.find(t => t > now);
     const f = latestFor(r.key);
     const e = f ? entries.get(f.id) : null;
-    const reportedAt = e && !e.error ? (Date.parse(e.finished_at) || Date.parse(f.createdTime)) : (f ? Date.parse(f.createdTime) : null);
+    const reportedAt = f ? fileTime(f, e) : null;
     const reportedToday = reportedAt && sameLocalDay(reportedAt, now);
     const pastSlots = slots(r, now - 7*864e5, 8).filter(t => t <= now), lastSlot = pastSlots[pastSlots.length-1] || 0;
     const sinceLastRun = !reportedToday && reportedAt && r.days.length < 7 && reportedAt >= lastSlot - 6*36e5 && now - reportedAt < 8*864e5;
@@ -1386,16 +1512,17 @@ function viewOf(x){
   const {r, f, e, status} = x;
   const ok = e && !e.error;
   const headline = !f && x.idle ? "No result yet" : status === "running" ? `${r.name} is running now` : status === "missed" ? `${r.name} hasn't reported today` : ok ? (e.headline || r.name) : (e && e.error ? "Result file couldn't be read" : "Loading…");
-  const at = ok && e.finished_at ? Date.parse(e.finished_at) : f ? Date.parse(f.createdTime) : 0;
+  const at = f ? fileTime(f, ok ? e : null) : 0;
   const when = !at ? "" : x.older ? fmtWhen(at) : fmtTime(at);
   // If the run reported its own conversation link, messages and the run button go to that run.
-  const runUrl = ok ? ([e.run_url].concat((Array.isArray(e.links) ? e.links : []).map(l => l && l.url)).find(u => typeof u === "string" && RUN_RE.test(u)) || null) : null;
+  const runUrl = ok ? runUrlOf(e) : null;
   const sid = runUrl ? RUN_RE.exec(runUrl)[1] : null;
-  const items = status === "worked" && f ? itemsOf(e) : [];
-  const picksSent = sid ? loadChat(sid).some(m => /^Go ahead with /.test(m.text)) : false;
-  const applied = items.length ? items.filter(it => numsIn("applied", f.id).has(it.n)).length : 0;
-  return {r, f, e, status, ok, headline: applied ? `${applied} of ${items.length} applied` : headline, when, runUrl, sid, items, applied,
-    needsYou: (items.length && !picksSent && !applied) || (sid && unread(sid))};
+  const items = status === "worked" && f ? jobsFor(r.key, f, e, sid) : [];
+  const listId = sid || (f ? f.id : "");
+  const applied = items.length ? doneFor(listId, items).size : 0;
+  const asks = items.filter(it => it.question && !doneFor(listId, items).has(it.n) && !numsIn("answered", listId).has(it.n)).length;
+  return {r, f, e, status, ok, headline: applied ? `${applied} of ${items.length} applied` : headline, when, runUrl, sid, items, applied, listId,
+    needsYou: (items.length && (() => { const p = planOf({listId, sid, items}); return p.go.length + p.swap.length + asks > 0; })()) || (sid && unread(sid))};
 }
 function rowHtml(x){
   const v = viewOf(x), bad = v.status === "failed" || v.status === "missed" || v.status === "running";
@@ -1405,49 +1532,66 @@ function rowHtml(x){
     ${v.needsYou ? `<i class="dotnew" aria-label="Waiting for you"></i>` : ""}<em class="chev" aria-hidden="true">›</em>
   </button>`;
 }
+function jobRow(v, it, done, no, asked, w){
+  const id = v.listId;
+  const tag = done.has(it.n) ? ` <span class="applied">${it.status === "filled" && !numsIn("applied", id).has(it.n) ? "Filled · press Submit" : "Applied"}</span>`
+    : asked.has(it.n) ? ` <span class="asked">Applying</span>` : it.status === "skipped" ? ` <span class="asked" style="color:var(--faint)">Skipped</span>`
+    : w && !w.known.includes(it.key) ? ` <span class="newtag">New</span>` : "";
+  const body = `<span class="txt"><span class="pt">${esc(it.company)}${tag}</span><span class="pm">${esc([it.role, it.location].filter(Boolean).join(" · "))}</span>${it.fit || it.note ? `<span class="pf" title="${esc([it.fit, it.note].filter(Boolean).join(" · "))}">${esc(it.fit || it.note)}</span>` : ""}</span>`;
+  const mine = numsIn("applied", id).has(it.n);
+  const mark = done.has(it.n) ? (mine ? `<button type="button" class="tickdone" data-act="unapply" data-key="${esc(id)}" data-n="${it.n}" data-sid="${v.sid || ""}" aria-label="Applied to ${esc(it.company)}. Tap to undo">✓</button>` : `<span class="tickdone" aria-hidden="true">✓</span>`) : "";
+  const nope = done.has(it.n) || asked.has(it.n) ? "" : `<button type="button" class="nope${no.has(it.n) ? " on" : ""}" data-act="nope" data-key="${esc(id)}" data-n="${it.n}" aria-pressed="${no.has(it.n)}" aria-label="${no.has(it.n) ? "Undo thumbs down on" : "Thumbs down"} ${esc(it.company)}">${THUMB_DOWN}</button>`;
+  let ask = "";
+  if (it.question && !done.has(it.n) && !no.has(it.n)){
+    const sent = numsIn("answered", id).has(it.n), busy = !!v.sid && sending.has(v.sid), dk = `ans:${id}:${it.n}`;
+    ask = `<div class="ask"><p class="q">Claude needs to know: ${esc(it.question)}</p>${sent ? `<p class="sm">Answer sent ✓</p>` : v.sid && canChat()
+      ? `<textarea data-draft="${esc(dk)}" maxlength="600" placeholder="Your answer" aria-label="Your answer for ${esc(it.company)}">${esc(drafts.get(dk) || "")}</textarea><button type="button" class="btn" data-act="answer" data-key="${esc(id)}" data-n="${it.n}" ${busy ? "disabled" : ""}>${busy ? "Sending…" : "Send answer"}</button>`
+      : `<p class="sm">Answer it in the run's chat.</p>`}</div>`;
+  }
+  return `<div class="job${no.has(it.n) && !done.has(it.n) ? " noped" : ""}">${mark}
+      ${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">${body}<em class="chev" aria-hidden="true">›</em></a>` : `<div>${body}</div>`}${nope}</div>${ask}`;
+}
 function jobsHtml(v){
   if (!v.items.length) return "";
-  const chosen = picksFor(v.f.id), done = numsIn("applied", v.f.id), all = showAll.has(v.f.id) || v.items.length <= JOBS_SHOWN + 1;
-  const list = all ? v.items : v.items.filter((it, i) => i < JOBS_SHOWN || chosen.has(it.n));
-  return `<div class="group">${list.map(it => {
-    const body = `<span class="txt"><span class="pt">${esc(it.company)}${done.has(it.n) ? ` <span class="applied">Applied</span>` : ""}</span><span class="pm">${esc([it.role, it.location].filter(Boolean).join(" · "))}</span>${it.fit || it.note ? `<span class="pf" title="${esc([it.fit, it.note].filter(Boolean).join(" · "))}">${esc(it.fit || it.note)}</span>` : ""}</span>`;
-    const mark = done.has(it.n)
-      ? `<button type="button" class="tickdone" data-act="unapply" data-key="${esc(v.f.id)}" data-n="${it.n}" data-sid="${v.sid || ""}" aria-label="Applied to ${esc(it.company)}. Tap to undo">✓</button>`
-      : `<input type="checkbox" data-pick="${it.n}" data-file="${esc(v.f.id)}" aria-label="Pick ${it.n}, ${esc(it.company)}" ${chosen.has(it.n) ? "checked" : ""}>`;
-    return `<div class="job">${mark}
-      ${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">${body}<em class="chev" aria-hidden="true">›</em></a>` : `<div>${body}</div>`}</div>`;
-  }).join("")}${all ? "" : `<button type="button" class="showall" data-act="showall" data-key="${esc(v.f.id)}">Show all ${v.items.length}</button>`}</div>`;
+  const id = v.listId, done = doneFor(id, v.items), no = numsIn("nope", id), asked = askedFor(id, v.sid), w = swapWait(id);
+  const open = v.items.filter(it => !done.has(it.n)), shut = v.items.filter(it => done.has(it.n));
+  let wait = "";
+  if (w){
+    const arrived = v.items.filter(it => !w.known.includes(it.key)).length, left = Math.max(0, w.k - arrived);
+    const old = Date.now() - w.t > 3*36e5;
+    if (left && !old) wait = Array.from({length: left}, () => `<div class="job loading"><span class="spin" aria-hidden="true"></span><span class="txt"><span class="pt">Finding a new job…</span><span class="pm">It shows up here for you to check first</span></span></div>`).join("");
+    else if (left) wait = `<div class="job loading"><span class="txt"><span class="pt">No new jobs yet</span><span class="pm">Ask about them in the chat below.</span></span></div>`;
+  }
+  const main = open.length || wait ? `<div class="group">${open.map(it => jobRow(v, it, done, no, asked, w)).join("")}${wait}</div>` : "";
+  const app = shut.length ? `<div class="sechead"><p class="label">Applied (${shut.length})</p>${foldBtn("appliedjobs", "applied jobs")}</div>${isFolded("appliedjobs") ? "" : `<div class="group">${shut.map(it => jobRow(v, it, done, no, asked, w)).join("")}</div>`}` : "";
+  return main + app;
 }
 function picksHtml(v){
   if (!v.items.length) return "";
-  const id = v.f.id, chosen = picksFor(id), done = numsIn("applied", id), total = v.items.length;
-  const nums = v.items.filter(it => chosen.has(it.n) && !done.has(it.n)).map(it => it.n);
+  const id = v.listId, done = doneFor(id, v.items), total = v.items.length;
   const left = v.items.filter(it => !done.has(it.n)).map(it => it.n);
-  const busy = !!v.sid && sending.has(v.sid);
-  const data = list => `data-key="${esc(id)}" data-sid="${v.sid || ""}" data-nums="${list.join(",")}"`;
+  if (!left.length) return `<p class="sm center">All ${total} marked applied ✓</p>${logHtml(v)}`;
+  const plan = planOf(v), busy = !!v.sid && sending.has(v.sid), g = plan.go.length, k = plan.swap.length;
+  const label = g && k ? `Apply to ${g} · find ${k} more` : g ? `Apply to ${g}` : `Find ${k} other job${k === 1 ? "" : "s"}`;
   let send = "";
-  if (nums.length){
-    const msg = `Go ahead with ${nums.join(", ")}.`, label = `${nums.length} pick${nums.length === 1 ? "" : "s"}`;
+  if (g || k){
+    const why = k ? `<div class="why"><textarea data-draft="why:${esc(id)}" maxlength="600" placeholder="Why not ${k === 1 ? "that one" : "those " + k}? (optional)" aria-label="Why (optional)">${esc(drafts.get("why:" + id) || "")}</textarea></div>` : "";
+    const hint = g && k ? `Claude starts these ${g}${OPEN_CHROME_ON_PICKS ? " in Chrome" : ""} and looks for ${k} new job${k === 1 ? "" : "s"}. New ones show up here and wait for your go-ahead.` : g ? (OPEN_CHROME_ON_PICKS ? "Chrome opens and Claude starts these applications." : "Claude starts these applications.") : "New ones show up here and wait for your go-ahead. Nothing is applied to.";
     if (v.sid && canChat()){
-      const sent = loadChat(v.sid).some(m => m.text === msg);
-      send = `<button type="button" class="cta wide" data-act="sendpicks" data-key="${v.sid}" data-msg="${esc(msg)}" ${busy || sent ? "disabled" : ""}>${busy ? "Sending…" : sent ? "Sent ✓" : "Send " + label}</button>
-        ${sent || busy ? "" : `<p class="sm center">${OPEN_CHROME_ON_PICKS ? "Chrome opens and Claude starts these applications." : "Your picks go to the run that made this list."}</p>`}`;
+      send = `${why}<button type="button" class="cta wide" data-act="sendplan" data-key="${esc(id)}" ${busy ? "disabled" : ""}>${busy ? "Sending…" : label}</button>
+        ${busy ? "" : `<p class="sm center">${hint}</p>`}`;
     } else {
-      const web = v.runUrl || (v.r.cta && v.r.cta.url);
+      const msg = planMsg(v, plan, "", false), web = v.runUrl || (v.r.cta && v.r.cta.url);
       send = `<div class="pickbar"><input readonly id="picktext-${esc(id)}" value="${esc(msg)}">${web ? claudeLink(web, "Copy &amp; open run", "cta", "", ` data-copy="${esc(msg)}" data-file="${esc(id)}"`) : ""}</div>`;
     }
-  }
-  if (!left.length) return `<p class="sm center">All ${total} marked applied ✓ Tap a green check to undo.</p>${logHtml(v)}`;
-  return `${send || `<p class="sm center">Tick jobs to send, or to mark the ones you submitted.</p>`}
-    <div class="pair">
-      ${nums.length ? `<button type="button" class="btn" data-act="applied" ${data(nums)}>I applied to ${nums.length}</button>` : ""}
-      <button type="button" class="btn" data-act="appliedall" ${data(left)}>${confirmAll === id ? `Tap again: mark ${left.length} applied` : "Applied to all"}</button>
-    </div>${logHtml(v)}`;
+  } else send = `<p class="sm center">Sent ✓ Claude is on it.</p>`;
+  return `${send}
+    <div class="pair"><button type="button" class="btn" data-act="appliedall" data-key="${esc(id)}" data-sid="${v.sid || ""}" data-nums="${left.join(",")}">${confirmAll === id ? `Tap again: mark ${left.length} applied` : "Applied to all"}</button></div>${logHtml(v)}`;
 }
 function logHtml(v){ // shown when a row is marked here but the run hasn't been told (send failed or was busy)
-  const told = numsIn("told", v.f.id), fresh = [...numsIn("applied", v.f.id)].filter(n => !told.has(n));
+  const told = numsIn("told", v.listId), fresh = [...numsIn("applied", v.listId)].filter(n => !told.has(n));
   if (!fresh.length || !v.sid || !canChat() || sending.has(v.sid)) return "";
-  return `<div class="pair"><button type="button" class="btn" data-act="tell" data-key="${esc(v.f.id)}" data-sid="${v.sid}">Update my log (${fresh.length})</button></div>`;
+  return `<div class="pair"><button type="button" class="btn" data-act="tell" data-key="${esc(v.listId)}" data-sid="${v.sid}">Update my log (${fresh.length})</button></div>`;
 }
 function menuHtml(v){
   const links = (v.ok && Array.isArray(v.e.links) ? v.e.links : []).map(l => safeUrl(l && l.url) && !RUN_RE.test(l.url) ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label || "Open")}</a>` : "").join("");
@@ -1466,6 +1610,7 @@ function menuHtml(v){
 }
 function detailHtml(x){
   const v = viewOf(x), {r, status} = v;
+  lastView = v;
   const details = x.idle && !x.f ? (x.next ? `Its next run is ${fmtWhen(x.next)}. Its result shows up here after that.` : "") : status === "running"
     ? `Started from here at ${fmtTime(x.startedAt)}. Its result shows up here when it finishes, usually in 15 to 30 minutes.`
     : status === "missed"
@@ -1637,6 +1782,9 @@ document.addEventListener("click", async ev => {
     if (act === "statsall"){ if (statsView) statsView.all = true; render(); return; }
     if (act === "menu"){ menuOpen = !menuOpen; render(); if (menuOpen) anim(document.querySelector("#detail .menu"), [{opacity:0, transform:"translateY(-8px) scale(.97)"}, {opacity:1, transform:"none"}], 240); return; }
     if (act === "showall"){ showAll.add(key); render(); return; }
+    if (act === "nope") return toggleNope(key, Number(b.dataset.n));
+    if (act === "sendplan") return sendPlan(key);
+    if (act === "answer") return answerJob(key, Number(b.dataset.n));
     if (act === "chatmin"){
       const was = document.querySelector("#detail .chat"), from = was ? was.offsetHeight : 0;
       lsSet("chatMin", chatMin() ? null : "1"); seenBubbles = null; render();
@@ -1856,7 +2004,10 @@ async function readEntry(f){
   try {
     const res = await mcp.callTool(DRIVE, "read_file_content", {fileId:f.id}, {cache:{staleTime:6048e5, gcTime:6048e5}});
     const p = res.payload;
-    entries.set(f.id, parseJsonText(p && typeof p === "object" ? p.fileContent : p) || {error:"unreadable"});
+    const got = parseJsonText(p && typeof p === "object" ? p.fileContent : p) || {error:"unreadable"};
+    entries.set(f.id, got);
+    const k = keyOf(f.title);
+    if (k && latestFor(k) === f && Array.isArray(got.items) && runSidOf(got)) loadHistory(k);
   } catch (err){
     entries.delete(f.id);
     if (err && ["needs_reauth","server_not_connected","approval_required","not_in_manifest"].includes(err.code)) showProblem(err);

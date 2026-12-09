@@ -37,6 +37,9 @@ STEPS
 IF I REPLY WITH NUMBERS
 For each number, write a short, specific cover letter (under 250 words) based on my CV and the posting. Save each one with the Google Drive connector, using create_file: title "Cover letter - <company> - <role>", contentMimeType "text/plain" (it becomes a Google Doc). Then reply with the list of docs created. Don't apply anywhere and don't contact anyone.
 
+IF I SAY I DON'T WANT SOME JOBS
+Find the same number of replacements that avoid whatever those jobs have in common (or the reason I give), checked the same way as the rest of the list. Before anything else, save them right away as a new feed result (the FEED step below, status "worked", "items" with only the new jobs, numbered after the highest). Don't draft anything for the new ones until I say go ahead.
+
 FEED
 In the feed result, set "headline" to "<N> new jobs to look at", and add "items" with the same numbers as your list.
 ```

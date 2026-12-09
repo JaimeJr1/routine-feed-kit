@@ -138,7 +138,7 @@ Tell the user, in at most six short lines:
 1. The feed link, which is also pinned in their sidebar.
 2. "Open it in the Claude desktop app and click Install as app in the setup checklist. Then right-click its Dock icon → Options → Keep in Dock."
 3. "Each routine gets a ✓ on the page after its next run."
-4. If they set up the job shortlist: "Tap it, tick the jobs you like, and press Send picks. It drafts cover letters into your Drive."
+4. If they set up the job shortlist: "Tap it, give a thumbs down to any job you don't want, and press the button at the bottom. It drafts cover letters for the rest into your Drive and finds new jobs to replace the ones you turned down."
 5. "In the installed app you can message a routine's run. The first time, it asks for full access, which lets the page run programs and change files on your computer. It uses that to send your messages and open runs."
 
 Before you finish, run `command -v claude` and `claude auth status` with Bash. If the command is missing or not signed in, add one line: messaging from the app needs Claude Code installed and signed in on this computer. Everything else works without it.
