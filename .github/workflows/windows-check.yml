@@ -4,7 +4,7 @@ name: Windows check
 on:
   push:
     branches: [main]
-    paths: ["routine-feed.html", "tests/**", ".github/workflows/windows-check.yml"]
+    paths: ["worklaude.html", "tests/**", ".github/workflows/windows-check.yml"]
   workflow_dispatch:
 permissions:
   contents: read

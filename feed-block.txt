@@ -1,7 +1,7 @@
-FINAL STEP — WRITE TO THE ROUTINE FEED (always do this, last, even if an earlier step said to stop, stop silently, or the run failed or found nothing)
+FINAL STEP — WRITE TO WORKLAUDE (always do this, last, even if an earlier step said to stop, stop silently, or the run failed or found nothing)
 The user has a feed page that shows what each routine did today. It reads small result files from one Google Drive folder.
 1. With the Google Drive connector, call create_file with:
-   - parentId: "{{FOLDER_ID}}" (the "Routine feed" folder)
+   - parentId: "{{FOLDER_ID}}" (the "Worklaude" folder)
    - title: "{{KEY}}__<current UTC time as YYYY-MM-DDTHH-MM-SSZ>.json"
    - contentMimeType: "application/json", disableConversionToGoogleType: true
    - textContent: ONE JSON object, nothing else:

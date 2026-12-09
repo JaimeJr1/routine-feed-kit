@@ -1,6 +1,6 @@
 // Runs the page's own Claude Code code on this computer (Windows or Mac) with a stand-in for the desktop app's API that
 // behaves as its docs say: exec runs in cmd.exe on Windows (a shell elsewhere), and plain spawn refuses .cmd and .bat.
-// The pieces are cut out of routine-feed.html, so this checks the code people actually get.
+// The pieces are cut out of worklaude.html, so this checks the code people actually get.
 //   node tests/os-check.mjs                   run the checks (exit code 1 if one fails)
 //   node tests/os-check.mjs install-command   print the setup screen's install command for this computer
 import fs from "node:fs";
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // a Windows checkout may turn line endings into \r\n; the cutting below works on \n
-const page = fs.readFileSync(path.join(here, "..", "routine-feed.html"), "utf8").replace(/\r\n/g, "\n");
+const page = fs.readFileSync(path.join(here, "..", "worklaude.html"), "utf8").replace(/\r\n/g, "\n");
 const WIN = process.platform === "win32";
 
 const inst = /const cmd = isWin\(\) \? "([^"]*install\.ps1[^"]*)" : "([^"]*install\.sh[^"]*)";/.exec(page);
@@ -25,6 +25,7 @@ function piece(start){
   if (i < 0) throw new Error("not in the page: " + start);
   const line = page.slice(i + 1, page.indexOf("\n", i + 1));
   if (/^(const|let) /.test(line) && line.trimEnd().endsWith(";")) return line;
+  if (/^(async )?function /.test(line) && line.split("{").length === line.split("}").length) return line; // a one-line function
   const end = page.indexOf("\n}\n", i + 1);
   return page.slice(i + 1, end + 2);
 }
@@ -78,7 +79,9 @@ const src = [
   piece("function remoteTrigger(bin, args){"), piece("function runClaude(bin, args, opts){"),
   piece("const CURL = "), piece("async function fetchLogo(domain){"),
   piece("const RUN_RE = "), piece("function runForFile(runs, f){"), piece("const CHROME_KEY = "), piece("const WIN_HAS_CHROME = "),
-  "return {setOS: v => { OS = v; }, findClaude, runClaude, remoteTrigger, CURL, fetchLogo, runForFile, CHROME_KEY, WIN_HAS_CHROME};",
+  piece("function parseCsv(text){"), piece("function csvGrid(text){"), piece("const csvCell = "), piece("function editText(text, match, change){"),
+  piece("async function sha256(text){"), piece("async function gzipB64(text){"), piece("async function gunzipB64(b64){"),
+  "return {setOS: v => { OS = v; }, findClaude, runClaude, remoteTrigger, CURL, fetchLogo, runForFile, CHROME_KEY, WIN_HAS_CHROME, parseCsv, editText, sha256, gzipB64, gunzipB64};",
 ].join("\n");
 const load = desk => new Function("desk", "logoBusy", "canChat", "access", "lsSet", "render", "dayKey", src)(
   desk, new Set(), () => true, "granted", (k, v) => store.set(k, v), () => {}, () => "today");
@@ -180,6 +183,21 @@ if (WIN){
     return {st: "INFO", detail: added ? "the installer DID add .local\\bin to the user Path" : "not on the user Path, as the README says"};
   });
 }
+await check("The log copy for other computers comes back unchanged, and changes keep the file's format", async () => {
+  const log = "\ufeffdate,company,role,status,notes\r\n2026-12-01,\"Acme, Inc.\",Software Intern,submitted,\"said \"\"hi\"\"\"\r\n" +
+    "2026-12-02,Café Ünïcode,Intern — Systems,ready for review,\"two\nlines\"\r\n";
+  const body = JSON.stringify({log, outreach: "company,contact_name\nX,Y\n"});
+  const gz = await P.gzipB64(body), back = await P.gunzipB64(gz);
+  must(back === body, "the copy changed on the way back");
+  must((await P.sha256(back)) === (await P.sha256(body)) && (await P.sha256(body)).length === 64, "fingerprints differ");
+  const out = P.editText(log, x => x.company === "Café Ünïcode", () => ({status: "submitted"}));
+  must(out.changed === 1, "changed " + out.changed + " cells");
+  must(out.text.startsWith("\ufeff") && out.text.endsWith("\r\n") && !/[^\r]\n(?!lines)/.test(out.text.replace("two\nlines", "")), "BOM or line endings changed");
+  const rows = P.parseCsv(out.text);
+  must(rows.length === 2 && rows[1].status === "submitted" && rows[0].company === "Acme, Inc." && rows[0].notes === 'said "hi"' && rows[1].notes === "two\nlines", JSON.stringify(rows));
+  must(P.editText(log, () => false, () => ({})).changed === 0, "a change with no matching row changed something");
+  return `${body.length} characters -> ${gz.length} compressed, same text back; a change keeps the BOM, line endings and quoting`;
+});
 await check("A result file with no run link is matched to the run that saved it", async () => {
   const run = (id, from, to) => ({id: "cse_" + id, created_at: from, last_event_at: to, url: "https://claude.ai/code/session_" + id});
   const runs = [run("B", "2026-12-09T17:26:56Z", "2026-12-09T17:33:22Z"), run("A", "2026-12-09T14:59:14Z", "2026-12-09T15:05:34Z")];
