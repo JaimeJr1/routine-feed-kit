@@ -35,16 +35,17 @@ On Windows:
 2. Find Google Drive, press Connect, sign in with your Google account, and allow access.
 3. Want the inbox or calendar routines? Connect Gmail and Google Calendar the same way.
 
-### 4. Get Worklaude (5 minutes)
+### 4. Get Worklaude (3 minutes)
 
 1. Download `routine-feed.html` (in this repo: open the file, then the download button). It goes to your Downloads folder.
-2. In the Claude app, open the **Code** tab. When it asks for a folder, choose Downloads.
-3. Drag `routine-feed.html` into the message box, paste this message, and send it:
+2. In the Claude app, start a new chat, the same way you'd ask Claude anything.
+3. Drag `routine-feed.html` from Downloads into the message box (or click **+** and pick it).
+4. Paste this message and send it:
 
-   > Publish this file as a private artifact titled Worklaude, without changing it. Declare the mcp capability for "Google Drive" with the tools search_files, read_file_content, create_file and trash_file, for "Gmail" with list_labels, and for "Google Calendar" with list_calendars, plus the desktop capability. Then pin it.
+   > Publish the attached file as a private artifact titled Worklaude, exactly as it is: use the file itself, don't retype or change it. Declare the mcp capability for "Google Drive" with the tools search_files, read_file_content, create_file and trash_file, for "Gmail" with list_labels, and for "Google Calendar" with list_calendars, plus the desktop capability. Then pin it.
 
-4. If Claude asks you to allow something, choose Allow.
-5. Claude answers with a link. Open it and click **Install as app**.
+5. If Claude asks you to allow something, choose Allow.
+6. Claude answers with your Worklaude page. Click its title (or right-click it), choose **Install as app**, then **Install**.
 
 ### 5. Finish inside Worklaude (10 minutes)
 
