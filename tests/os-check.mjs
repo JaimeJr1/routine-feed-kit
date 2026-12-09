@@ -77,7 +77,8 @@ const src = [
   piece("async function findClaude(){"), piece("const WIN_CMD_MAX = "), piece("const tooLongForWin = "),
   piece("function remoteTrigger(bin, args){"), piece("function runClaude(bin, args, opts){"),
   piece("const CURL = "), piece("async function fetchLogo(domain){"),
-  "return {setOS: v => { OS = v; }, findClaude, runClaude, remoteTrigger, CURL, fetchLogo};",
+  piece("const RUN_RE = "), piece("function runForFile(runs, f){"), piece("const CHROME_KEY = "), piece("const WIN_HAS_CHROME = "),
+  "return {setOS: v => { OS = v; }, findClaude, runClaude, remoteTrigger, CURL, fetchLogo, runForFile, CHROME_KEY, WIN_HAS_CHROME};",
 ].join("\n");
 const load = desk => new Function("desk", "logoBusy", "canChat", "access", "lsSet", "render", "dayKey", src)(
   desk, new Set(), () => true, "granted", (k, v) => store.set(k, v), () => {}, () => "today");
@@ -176,6 +177,23 @@ if (WIN){
     const r = cp.spawnSync("powershell", ["-NoProfile", "-Command", "[Environment]::GetEnvironmentVariable('Path','User')"], {encoding: "utf8"});
     const added = r.stdout.toLowerCase().includes(path.dirname(bin).toLowerCase());
     return {st: "INFO", detail: added ? "the installer DID add .local\\bin to the user Path" : "not on the user Path, as the README says"};
+  });
+}
+await check("A result file with no run link is matched to the run that saved it", async () => {
+  const run = (id, from, to) => ({id: "cse_" + id, created_at: from, last_event_at: to, url: "https://claude.ai/code/session_" + id});
+  const runs = [run("B", "2026-12-09T17:26:56Z", "2026-12-09T17:33:22Z"), run("A", "2026-12-09T14:59:14Z", "2026-12-09T15:05:34Z")];
+  const pick = t => (P.runForFile(runs, {createdTime: t}) || {}).id || "none";
+  const got = [pick("2026-12-09T17:33:17Z"), pick("2026-12-09T15:05:23Z"), pick("2026-12-09T16:30:00Z"), pick("2026-12-09T12:00:00Z")].join(" ");
+  must(got === "cse_B cse_A none none", "got " + got);
+  return got;
+});
+if (WIN){
+  await check("Chrome lookup before opening it (no Windows error box when it's missing)", async () => {
+    const t0 = Date.now(), r = await desk.childProcess.exec(P.WIN_HAS_CHROME, {timeout: 10000});
+    const fake = P.WIN_HAS_CHROME.split(P.CHROME_KEY).join(P.CHROME_KEY.replace("chrome.exe", "no-such-browser-xyz.exe"));
+    const m = await desk.childProcess.exec(fake + ' && start "" no-such-browser-xyz', {timeout: 10000});
+    must(m.code !== 0 && Date.now() - t0 < 9000, "a missing browser should fail fast, got code " + m.code);
+    return {st: r.code === 0 ? "PASS" : "INFO", detail: (r.code === 0 ? "Chrome found" : "Chrome isn't installed on this computer") + "; a missing one fails in " + (Date.now() - t0) + " ms, no error box"};
   });
 }
 await check("curl is there", async () => {

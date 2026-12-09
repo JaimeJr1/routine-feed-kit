@@ -746,6 +746,7 @@ async function checkAccess(){
     loadApps();
     loadOutreach();
     loadQuote().then(render);
+    findRuns();
   }
   if (changed) render();
 }
@@ -762,10 +763,14 @@ document.addEventListener("click", ev => { // every data-perms button; manage() 
   if (!b || !desk || !desk.permissions) return;
   desk.permissions.manage().then(() => checkAccess()).catch(() => { b.textContent = PERMS_FAIL; });
 });
+// Windows finds "chrome" through its App Paths entry. Without one, `start` shows a "cannot find chrome" box and waits
+// for OK, so look for the entry first (per-user install, then machine-wide, then a 32-bit install).
+const CHROME_KEY = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\chrome.exe";
+const WIN_HAS_CHROME = `(reg query "HKCU\\${CHROME_KEY}" /ve || reg query "HKLM\\${CHROME_KEY}" /ve || reg query "HKLM\\${CHROME_KEY}" /ve /reg:32) >nul 2>&1`;
 async function openChrome(){
-  const cmd = isWin() ? 'start "" chrome' : OS === "linux" ? "google-chrome || xdg-open about:blank" : '/usr/bin/open -g -a "Google Chrome"';
+  const cmd = isWin() ? `${WIN_HAS_CHROME} && start "" chrome` : OS === "linux" ? "google-chrome || xdg-open about:blank" : '/usr/bin/open -g -a "Google Chrome"';
   const r = await desk.childProcess.exec(cmd, {timeout: 10000});
-  if (r.code !== 0) throw new Error("Chrome didn't open, so nothing was sent to Claude");
+  if (r.code !== 0) throw new Error("Chrome didn't open. Install Google Chrome (or check that it opens), then try again");
 }
 async function findClaude(){
   for (const path of isWin() ? CLAUDE_PATHS_WIN : CLAUDE_PATHS){
@@ -919,6 +924,36 @@ const THUMB_DOWN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 let lastView = null; // the routine screen last drawn
 const runUrlOf = e => e && !e.error ? ([e.run_url].concat((Array.isArray(e.links) ? e.links : []).map(l => l && l.url)).find(u => typeof u === "string" && RUN_RE.test(u)) || null) : null;
 const runSidOf = e => { const u = runUrlOf(e); return u ? RUN_RE.exec(u)[1] : null; };
+// A run that couldn't read its own session id saves its results with no run link, and then picks can't be sent to it.
+// The routine's run list still has the link: take the run that started before the file was saved and was still going
+// then. The answer is kept per result file ("-" = no run matched), so each file is looked up once.
+const RUN_OF = "runof:", runLookups = new Set();
+function withRunUrl(f, e){
+  if (e && !e.error && !runUrlOf(e)){ const u = lsGet(RUN_OF + f.id); if (u && RUN_RE.test(u)) e.run_url = u; }
+  return e;
+}
+function runForFile(runs, f){
+  const saved = Date.parse(f.createdTime);
+  return (Array.isArray(runs) ? runs : []).filter(s => s && RUN_RE.test(String(s.url || "")) &&
+    Date.parse(s.created_at) <= saved + 6e4 && saved <= Date.parse(s.last_event_at || s.created_at) + 15*6e4)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] || null;
+}
+let runQueue = Promise.resolve(); // one lookup at a time: each starts a Claude Code process
+function findRun(f){
+  const e = entries.get(f.id), r = routines.find(x => x.key === keyOf(f.title)), trig = r && trigOf(r);
+  if (!e || e.error || runUrlOf(e) || !trig || lsGet(RUN_OF + f.id) || runLookups.has(f.id) || !canChat() || access !== "granted") return;
+  runLookups.add(f.id);
+  runQueue = runQueue.then(async () => {
+    try {
+      const res = await remoteTrigger(await findClaude(), {action:"list_runs", trigger_id:trig});
+      const run = runForFile(res && res.data, f);
+      lsSet(RUN_OF + f.id, run ? run.url : "-");
+      if (run){ e.run_url = run.url; if (latestFor(r.key) === f && Array.isArray(e.items)) loadHistory(r.key); render(); }
+    } catch {} // no Claude Code or no answer: the copy-and-open fallback stays, and the next start tries again
+    runLookups.delete(f.id);
+  });
+}
+function findRuns(){ for (const r of routines){ const f = latestFor(r.key); if (f && entries.get(f.id)) findRun(f); } }
 const jobKey = it => it.url ? String(it.url).toLowerCase().replace(/[?#].*$/, "").replace(/\/+$/, "") : (String(it.company) + "|" + String(it.role)).toLowerCase().replace(/\s+/g, " ").trim();
 const DONE_STATUS = ["applied", "submitted", "filled"];
 function jobsFor(key, f, e, sid){
@@ -1206,7 +1241,10 @@ async function loadApps(force){
   try {
     const rows = parseCsv(await desk.fs.readFile(APPLICATIONS_CSV, "utf8")).map(x => ({...x, bucket: bucketOf(x)})).filter(x => x.bucket && x.company);
     next = {rows};
-  } catch (e){ next = {error: String(e && e.message || e).slice(0, 120)}; }
+  } catch (e){ // a missing file is normal on a second computer or before the first application: say so plainly
+    const m = String(e && e.message || e);
+    next = /ENOENT|no such file/i.test(m) ? {missing:true} : {error: m.slice(0, 200)};
+  }
   apps = next; render();
 }
 function csvGrid(text){
@@ -1395,6 +1433,7 @@ function renderApps(){
   const box = $("apps"), show = !!APPLICATIONS_CSV && canChat() && !!apps;
   box.hidden = !show;
   if (!show){ setHtml(box, ""); return; }
+  if (apps.missing){ setHtml(box, `<p class="label">Applications</p><div class="note"><p><b>Your application log isn't on this computer.</b> Worklaude looks for it at ${esc(APPLICATIONS_CSV)}. Your applications show up here once that file is there.</p></div>`); return; }
   if (apps.error){ setHtml(box, `<p class="label">Applications</p><div class="note"><p>Couldn't read your application log (${esc(apps.error)}).</p></div>`); return; }
   const sent = apps.rows.filter(x => x.bucket !== "ready"), total = sent.length;
   const waiting = countOf(sent, "waiting"), rejected = countOf(sent, "rejected"), positive = sent.filter(x => x.bucket === "interview" || x.bucket === "oa");
@@ -2584,7 +2623,8 @@ function picksHtml(v){
         ${busy ? "" : `<p class="sm center">${hint}</p>`}`;
     } else {
       const msg = planMsg(v, plan, "", false), web = v.runUrl || (v.r.cta && v.r.cta.url);
-      send = `<div class="pickbar"><input readonly id="picktext-${esc(id)}" value="${esc(msg)}">${web ? claudeLink(web, "Copy &amp; open run", "cta", "", ` data-copy="${esc(msg)}" data-file="${esc(id)}"`) : ""}</div>`;
+      send = `<div class="pickbar"><input readonly id="picktext-${esc(id)}" value="${esc(msg)}">${web ? claudeLink(web, v.runUrl ? "Copy &amp; open run" : "Copy &amp; open routine", "cta", "", ` data-copy="${esc(msg)}" data-file="${esc(id)}"`) : ""}</div>
+        <p class="sm center">${v.runUrl ? "Paste it into the run to send it." : "Paste it into the routine's newest run to send it."}</p>`;
     }
   } else send = `<p class="sm center">Sent ✓ Claude is on it.</p>`;
   return `${send}
@@ -2995,10 +3035,11 @@ async function readEntry(f){
   try {
     const res = await mcp.callTool(DRIVE, "read_file_content", {fileId:f.id}, {cache:{staleTime:6048e5, gcTime:6048e5}});
     const p = res.payload;
-    const got = parseJsonText(p && typeof p === "object" ? p.fileContent : p) || {error:"unreadable"};
+    const got = withRunUrl(f, parseJsonText(p && typeof p === "object" ? p.fileContent : p) || {error:"unreadable"});
     entries.set(f.id, got);
     const k = keyOf(f.title);
     if (k && latestFor(k) === f && Array.isArray(got.items) && runSidOf(got)) loadHistory(k);
+    if (k && latestFor(k) === f) findRun(f);
   } catch (err){
     entries.delete(f.id);
     if (err && ["needs_reauth","server_not_connected","approval_required","not_in_manifest"].includes(err.code)) showProblem(err);
