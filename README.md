@@ -68,7 +68,7 @@ Already have routines of your own? On the Pick step choose **Add them by hand in
   ```
 
   Then open a new terminal.
-- Windows has no menu bar, so when the app needs full access it shows an **Open Permissions** button right there. Press it and turn full access on.
+- When the app needs full access (the first time, and again after each new version is published) it shows a **Turn on full access** button. Press it and choose Allow. On a Mac the menu bar also works: Worklaude, then Permissions.
 
 ## Using it
 

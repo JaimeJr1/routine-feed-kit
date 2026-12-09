@@ -701,10 +701,19 @@ const CLAUDE_PATHS_WIN = ["~\\.local\\bin\\claude.exe"];
 // The computer this app runs on: "darwin", "win32" or "linux" (desk.os.platform() needs no permission). Set by desktopSetup.
 let OS = "darwin";
 const isWin = () => OS === "win32";
-// Windows and Linux have no menu bar, and this app adds no tray icon, so there the Open Permissions button (PERMS_BTN,
+// Windows and Linux have no menu bar, and this app adds no tray icon, so there the Turn on full access button (PERMS_BTN,
 // shown next to every message that uses this) is the only way in.
-const WHERE_PERMS = () => OS === "darwin" ? "the menu bar: Worklaude, then Permissions" : "the Open Permissions button";
-const PERMS_BTN = `<div class="links"><button type="button" class="btn" data-perms="1">Open Permissions</button></div>`;
+const WHERE_PERMS = () => OS === "darwin" ? "the menu bar: Worklaude, then Permissions" : "the Turn on full access button";
+const PERMS_BTN = `<div class="links"><button type="button" class="btn" data-perms="1">Turn on full access</button></div>`;
+// From a press (it must come straight from the click). Not asked yet, or allowed only for an older version (every publish
+// does that): request() shows Claude's own Allow box. Said no before: manage() opens the app's Permissions dialog, where
+// it can be turned back on. Resolves once it's settled; rejects with the reason ("EPERM: ...") if Claude refused to show it.
+function askAccess(){
+  if (!desk || !desk.permissions) return Promise.reject(new Error("ENOSYS: not in the installed app"));
+  return (access === "denied" ? desk.permissions.manage() : desk.permissions.request(["full-access"])).then(() => checkAccess());
+}
+const accessFail = e => `Didn't open (${(/^[A-Z]{3,}\b/.exec(String(e && e.message || e)) || ["no reason given"])[0]}). ` +
+  (OS === "darwin" ? "Use the menu bar instead: Worklaude, then Permissions." : "Close Worklaude, open it again and press this again.");
 const REPLY_WAIT = 15*6e4;
 const drafts = new Map();   // session id -> text typed but not sent
 const sending = new Set();  // session ids with a send in progress
@@ -779,11 +788,10 @@ function renderAccess(){
       ${ccSteps(cc.err, cc.bin, cc.api)}<div class="links"><button type="button" class="btn primary" data-wiz="cchere">Check again</button></div></div>` : "");
 }
 window.addEventListener("focus", () => checkAccess());
-const PERMS_FAIL = "Couldn't open Permissions. Close Worklaude, open it again and press this again.";
 document.addEventListener("click", ev => { // every data-perms button; manage() must be called straight from the click
   const b = ev.target.closest && ev.target.closest("[data-perms]");
   if (!b || !desk || !desk.permissions) return;
-  desk.permissions.manage().then(() => checkAccess()).catch(() => { b.textContent = PERMS_FAIL; });
+  askAccess().catch(e => { b.textContent = accessFail(e); });
 });
 // Windows finds "chrome" through its App Paths entry. Without one, `start` shows a "cannot find chrome" box and waits
 // for OK, so look for the entry first (per-user install, then machine-wide, then a 32-bit install).
@@ -1156,7 +1164,7 @@ function chatHtml(sid){ // no chat box: only what the run said back after a butt
   const busy = sending.has(sid), since = waitingSince(sid), min = chatMin();
   const wait = busy ? "Sending…" : since ? (Date.now() - since < REPLY_WAIT ? "Waiting for Claude…" : "No update saved yet. Open the run from the ••• menu.") : "";
   const err = chatError.has(sid) ? `<p class="err-msg">${esc(chatError.get(sid))}</p>` : "";
-  const perms = [NO_ACCESS, WINDOW_HIDDEN, PERMS_FAIL].includes(chatError.get(sid)) ?`<div class="links"><button type="button" class="btn" data-act="perms" data-key="${sid}">Open Permissions</button></div>` : "";
+  const perms = ([NO_ACCESS, WINDOW_HIDDEN].includes(chatError.get(sid)) || /^Didn't open \(/.test(chatError.get(sid) || "")) ?`<div class="links"><button type="button" class="btn" data-act="perms" data-key="${sid}">Turn on full access</button></div>` : "";
   if (!list.length && !wait && !err) return "";
   if (min) return `<div class="chat min">
     <button type="button" class="chatbar" data-act="chatmin" aria-expanded="false"><b>Updates</b><span>${esc(wait || (last ? last.text : ""))}</span>${unread(sid) ? `<i class="dotnew" aria-label="New update"></i>` : ""}<em aria-hidden="true">⌃</em></button>
@@ -2518,7 +2526,7 @@ const SCREENS = [
     if (cc.ok) return {title, body:wrow("ok", "Claude Code is ready", "Installed and signed in to your Claude account."), main:["Next", "next"]};
     if (cc.err === "app") return {title, sub, body:`<p>This check runs in the installed app. Go back to step 1.</p>`, main:["Check again", "cc"]};
     if (cc.err === "access") return {title, sub, body:wrow("err", "Full access is off", `Turn it on from ${WHERE_PERMS()}. Then press Check again.`,
-      `<div class="links"><button type="button" class="btn" data-wiz="perms">Open Permissions</button></div>`), main:["Check again", "cc"]};
+      `<div class="links"><button type="button" class="btn" data-wiz="perms">Turn on full access</button></div>`), main:["Check again", "cc"]};
     if (cc.err === "missing" || cc.err === "signin") return {title, sub, body:ccSteps(cc.err, cc.bin, cc.api), main:["Check again", "cc"]};
     return {title, sub, body:wrow("err", "Couldn't reach your routines", esc(cc.msg || "Unknown error.")), main:["Check again", "cc"]};
   },
@@ -2641,7 +2649,7 @@ async function wizAct(act, b){
   if (act === "recheckinstall"){ location.reload(); return; }
   if (act === "cc") return checkClaudeCode();
   if (act === "cchere"){ if (ccHere && ccHere.err) ccHere = null; b.textContent = "Checking…"; return checkClaudeHere().then(() => { b.textContent = "Check again"; }); }
-  if (act === "perms"){ desk.permissions.manage().then(() => checkClaudeCode()).catch(() => {}); return; }
+  if (act === "perms"){ askAccess().then(() => checkClaudeCode()).catch(e => { b.textContent = accessFail(e); }); return; }
   if (act === "term"){ // opens a terminal window so the command can be pasted; nothing is typed into it
     const cmd = isWin() ? 'start "" powershell' : OS === "linux" ? "x-terminal-emulator || gnome-terminal" : "/usr/bin/open -a Terminal";
     desk.childProcess.exec(cmd, {timeout:10000}).catch(() => {});
@@ -3002,7 +3010,7 @@ document.addEventListener("click", async ev => {
     if (act === "send") return sendToRun(key, drafts.get(key));
     if (act === "sendpicks") return sendToRun(key, b.dataset.msg, {chrome:OPEN_CHROME_ON_PICKS});
     if (act === "perms"){ // must be called straight from the click
-      desk.permissions.manage().then(() => { chatError.delete(key); render(); checkAccess(); }).catch(() => { chatError.set(key, OS === "darwin" ? `Open ${WHERE_PERMS()}.` : PERMS_FAIL); render(); });
+      askAccess().then(() => { chatError.delete(key); render(); }).catch(e => { chatError.set(key, accessFail(e)); render(); });
       return;
     }
     if (act === "setup") return createFolder(b);
