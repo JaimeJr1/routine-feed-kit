@@ -1,4 +1,7 @@
-<title>Routine Feed</title>
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Worklaude</title>
+<meta name="claude:search" content="A personal dashboard that shows what your Claude routines did today, read from result files in your Google Drive. Numbered setup screens create the routines for you from one short form. It looks like an iPhone list, with one screen per routine, job lists you can thumb down, and a chat with each run.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: one narrow column — a Today list, and one screen per routine with its chat pinned at the bottom. */
@@ -179,6 +182,10 @@ main.in-detail .center-col>:not(#detail):not(#notice):not(#access){display:none}
 .ask textarea{width:100%;box-sizing:border-box;min-height:44px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:15px/1.35 var(--body);background:var(--card);color:var(--fg)}
 .ask .btn{align-self:flex-start;padding:6px 14px}
 .job .asked{color:var(--accent);font-size:12px;font-weight:600;margin-left:6px}
+.whychips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.whychips .sm{flex-basis:100%;text-align:center;margin:0}
+.chipbtn{font:500 13px var(--body);color:var(--fg);background:var(--chip);border:0;border-radius:999px;padding:7px 12px;cursor:pointer}
+.chipbtn.on{background:var(--accent);color:#fff}
 .why textarea{width:100%;box-sizing:border-box;min-height:56px;resize:vertical;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:15px/1.35 var(--body);background:var(--card);color:var(--fg)}
 .job input:checked::after{content:"✓";color:#fff;font:700 13px/1 var(--body)}
 .pt{font-weight:600;font-size:14.5px}
@@ -357,6 +364,78 @@ main.fold-feed #feed,main.fold-up #up{display:none}
 main.fold-outreach #outreach>:not(.sechead),main.fold-apps #apps>:not(.sechead),main.fold-companies #left>:not(.sechead){display:none}
 main.fold-waiting .waitcard>:not(.wtitle),main.fold-streak .streakcard>:not(.sk-head){display:none}
 main.fold-streak .sk-head,main.fold-waiting .wtitle{font-size:inherit}
+/* Setup screens: one step at a time, numbered pills on top, one main button at the bottom right. */
+.setup.wiz{border:0;border-radius:18px;padding:18px 18px 16px;gap:14px}
+.wdots{list-style:none;margin:0;padding:0;display:flex;gap:6px}
+.wdots li{flex:1;min-width:0}
+.wdots button{width:100%;height:26px;border:0;border-radius:999px;background:var(--chip);color:var(--faint);font:600 12px var(--body);padding:0;cursor:default}
+.wdots li.done button{background:var(--ok-bg);color:var(--ok);cursor:pointer}
+.wdots li.now button{background:var(--accent);color:#fff}
+.whead p{margin:0}
+.whead .wstep{font-size:13px;color:var(--muted)}
+.whead h2{font:600 22px/1.2 var(--display);margin:2px 0 0;text-wrap:balance}
+.whead .sub{color:var(--muted);font-size:14px;margin-top:4px}
+.wbody{display:flex;flex-direction:column;gap:12px;font-size:15px}
+.wbody p{margin:0}
+.wbody a{color:var(--accent)}
+.wzfoot{display:flex;align-items:center;gap:12px;padding-top:2px}
+.wzfoot .grow{flex:1}
+.wzfoot .btn.primary{padding:11px 22px;font-size:15px}
+.wzfoot .btn.primary:disabled{opacity:.45;cursor:default}
+.wok{color:var(--ok);font-weight:600}
+.wrows{display:flex;flex-direction:column;gap:8px}
+.wrow{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--bg)}
+.wrow .sico{color:var(--faint)} .wrow.ok .sico{color:var(--ok)} .wrow.err .sico{color:var(--warn)} .wrow.busy .sico{color:var(--accent)}
+.wrow.busy .sico svg{animation:spin 1s linear infinite}
+.wrow .txt b{font-weight:600}
+.wrow .txt p{margin:2px 0 0;font-size:13.5px;color:var(--muted)}
+.wrow.err .txt p{color:var(--fg)}
+.wrow .links{margin-top:8px}
+.wrow .runbtn{margin-left:auto;flex:none}
+.pick{display:flex;gap:12px;padding:13px 14px;border-radius:14px;background:var(--bg);cursor:pointer;align-items:flex-start}
+.pick input,.chk input{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;margin:1px 0 0;border:1.5px solid var(--faint);border-radius:50%;display:grid;place-content:center;cursor:pointer;background:var(--card)}
+.pick input:checked,.chk input:checked{background:var(--accent);border-color:var(--accent)}
+.pick input:checked::after,.chk input:checked::after{content:"✓";color:#fff;font:700 13px/1 var(--body)}
+.chk input[type=radio]:checked::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
+.pick .txt b{font-weight:600}
+.pick .txt p{margin:2px 0 0;font-size:13.5px;color:var(--muted)}
+.pick.on{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.cmd{display:flex;gap:8px;align-items:center;background:var(--bg);border-radius:12px;padding:8px 8px 8px 12px}
+.cmd code{flex:1;min-width:0;font:13px/1.45 var(--mono);overflow-wrap:anywhere;color:var(--fg)}
+.fs{border:0;margin:0;padding:14px;border-radius:14px;background:var(--bg);display:flex;flex-direction:column;gap:10px;min-width:0}
+.fs legend{float:left;width:100%;font:600 16px var(--display);padding:0;margin:0 0 2px;color:var(--fg);display:flex;align-items:center;gap:8px}
+.fs legend .ico{width:26px;height:26px;border-radius:8px}
+.fs legend .ico svg{width:16px;height:16px}
+.fs .field{font-size:13.5px}
+.fs .field input{background:var(--card);border-radius:10px;padding:9px 11px}
+.fs .hint{font-size:12.5px;color:var(--faint);margin:0}
+.chks{display:flex;gap:8px;flex-wrap:wrap}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--fg);background:var(--card);border-radius:999px;padding:6px 12px 6px 7px;cursor:pointer}
+.chk input{width:20px;height:20px;margin:0}
+.sched{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.sched:first-of-type{border-top:0;padding-top:0}
+.sched .days label{background:var(--card)}
+.sched .days input{accent-color:var(--accent)}
+.sched .tline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13.5px;color:var(--muted)}
+.sched .tline input{width:9.5em;font:15px var(--body);color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.werr{color:var(--bad);font-size:13.5px;margin:0}
+.autofill{display:flex;flex-direction:column;gap:8px;background:var(--card);border-radius:12px;padding:12px}
+.autofill .links{margin:0}
+.grp{background:var(--card);border-radius:12px}
+.grp summary{display:flex;align-items:center;gap:8px;padding:11px 12px;cursor:pointer;font-size:14.5px;color:var(--fg);list-style:none}
+.grp summary::-webkit-details-marker{display:none}
+.grp summary::before{content:"›";color:var(--faint);font-size:18px;line-height:1;transition:transform .15s}
+.grp[open] summary::before{transform:rotate(90deg)}
+.grp summary .cnt{margin-left:auto;font-size:12.5px;color:var(--faint)}
+.grpbody{display:flex;flex-direction:column;gap:10px;padding:0 12px 12px}
+.grpbody .field input{background:var(--bg)}
+.afterfill .grpbody .field input:placeholder-shown{border-color:var(--accent)}
+.fs .wrow{background:var(--card)}
+.filepick{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.filepick .btn{cursor:pointer}
+.filepick span{color:var(--fg);font-size:14px;overflow-wrap:anywhere;min-width:0}
+.wbody input:focus-visible,.wzfoot button:focus-visible,.wbody button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:420px){.wzfoot .btn.primary{flex:1}}
 </style>
 
 <main>
@@ -402,6 +481,92 @@ main.fold-streak .sk-head,main.fold-waiting .wtitle{font-size:inherit}
 const DRIVE = "Google Drive";
 const FOLDER_NAME = "Routine feed";
 const OPEN_CHROME_ON_PICKS = false; // set true if your shortlist routine fills applications in Chrome
+// Prompt templates, copied exactly from starter-routines.md and feed-block.txt (the setup screens fill the <<...>> parts
+// and {{FOLDER_ID}} / {{KEY}} by plain text replacement, so no AI writes the prompts).
+const FEED_BLOCK = `FINAL STEP — WRITE TO THE ROUTINE FEED (always do this, last, even if an earlier step said to stop, stop silently, or the run failed or found nothing)
+The user has a feed page that shows what each routine did today. It reads small result files from one Google Drive folder.
+1. With the Google Drive connector, call create_file with:
+   - parentId: "{{FOLDER_ID}}" (the "Routine feed" folder)
+   - title: "{{KEY}}__<current UTC time as YYYY-MM-DDTHH-MM-SSZ>.json"
+   - contentMimeType: "application/json", disableConversionToGoogleType: true
+   - textContent: ONE JSON object, nothing else:
+     {"routine":"{{KEY}}","status":"worked" | "nothing_new" | "failed","finished_at":"<ISO 8601 UTC>","headline":"<the main output in one line, max 70 chars>","chips":["<up to 4 short facts, max 25 chars each>"],"details":"<plain text, max 400 chars: what was done, anything the user must do>","links":[{"label":"<short>","url":"<https link>"}]}
+   The headline is the most useful thing this run produced, e.g. "3 emails need a reply" or "Nothing new today" (status nothing_new).
+   status: "worked" = did its job and produced something; "nothing_new" = ran fine but there was nothing to do; "failed" = could not finish (say why in details).
+   If this run gives the user a numbered list to choose from, also add "items": [{"n":<number>,"company":"<name>","role":"<title>","location":"<place>","note":"<max 80 chars>","fit":"<max 140 chars>","url":"<https link>"}] (same numbers as in your message, max 40); the page shows them as a list the user can turn jobs down on. Optional per item: "status" ("new", "filled", "applied" or "skipped") and "question": if you can't go on with a job without something the user hasn't given you and their saved answers (step 4) don't have, put what you need there as one short question (max 100 chars). The page shows a box under that job and sends you the answer. Never ask the user anything any other way. The page keeps every job from this run's earlier result files, matched by url, so a later result file only needs the new or changed jobs; "items": [] means nothing changed. New jobs get the next number after the highest.
+   Also add "run_url": this conversation's link, "https://claude.ai/code/session_<id>". To get <id>, run with Bash: printenv | grep -oE '(cse|session)_[A-Za-z0-9]{20,}' | head -1 — and if it starts with "cse_", replace that with "session_". If nothing is found, leave run_url out. Never write any other environment value anywhere.
+   Privacy: names of companies, titles, dates and counts are fine. Never include email bodies, email addresses, phone numbers, or personal details about other people. Links only if they start with https://.
+2. Then call search_files with query "parentId = '{{FOLDER_ID}}' and title contains '{{KEY}}__' and createdTime < '<UTC time 7 days ago, RFC 3339>'" and trash_file each result. Only ever trash files whose title starts with "{{KEY}}__".
+3. If any of this fails, do not retry more than once and do not fail the run because of it; mention "feed write failed" in your notification if you send one.
+4. Saved answers (read these before you start the main task, not at the end): call search_files with query "parentId = '{{FOLDER_ID}}' and title contains 'answers__' and trashed = false" and read the newest result with read_file_content. It holds {"answers":[{"q":"<question>","a":"<answer>"}]}: things the user already told you. Use them wherever they fit, and never put a "question" on a job that one of them answers. Never trash or change that file.`;
+const STARTER_PROMPTS = {
+  "job-shortlist": `You find job postings for me every weekday.
+
+ABOUT ME
+- Roles I want: <<roles>>
+- Where: <<locations>>
+- Avoid: <<avoid, or "nothing in particular">>
+- My CV: <<"the Google Drive file named '<name>'" or "not provided">>
+- Application answers: in my saved answers (the FINAL STEP says where). Use them for every letter.
+
+STEPS
+1. Only if "My CV" above names a Google Drive file: read that file with the Google Drive connector so you know my background. Otherwise don't look for one.
+2. Search the web for postings that match, published in the last week. Run several searches (different wordings, and the local language if I'm not in an English-speaking country). Prefer the company's own careers page over job boards.
+3. Judge each posting from the search result itself (title, snippet, link). You may try opening a posting, but most websites are blocked here: if it won't open, don't retry and don't treat that as a failure, just rely on the search result. Skip anything that looks closed, old, or on my avoid list.
+4. Pick the best 5 to 10. If you find fewer, list what you found.
+5. Reply with a numbered list: company, role, location, one line on why it fits me, and the posting link.
+6. End with: "Reply with the numbers you want (for example 'Go ahead with 2, 5') and I'll draft a short cover letter for each in your Google Drive."
+
+IF I REPLY WITH NUMBERS
+For each number, write a short, specific cover letter (under 250 words) based on my CV and the posting. Save each one with the Google Drive connector, using create_file: title "Cover letter - <company> - <role>", contentMimeType "text/plain" (it becomes a Google Doc). Use what's in ABOUT ME, my CV and my saved answers (see the FINAL STEP). If a letter needs something none of them have, don't guess and don't ask in a message: save a feed result with that job and a "question" on it (see the FINAL STEP), and go on with the others. The page sends you my answer. Then reply with the list of docs created. Don't apply anywhere and don't contact anyone.
+
+IF I SAY I DON'T WANT SOME JOBS
+Find the same number of replacements that avoid whatever those jobs have in common (or the reason I give), checked the same way as the rest of the list. Before anything else, save them right away as a new feed result (the FEED step below, status "worked", "items" with only the new jobs, numbered after the highest). Don't draft anything for the new ones until I say go ahead.
+
+FEED
+In the feed result, set "headline" to "<N> new jobs to look at", and add "items" with the same numbers as your list.`,
+  "inbox-watch": `You check my Gmail twice a day and tell me what needs me.
+
+WHAT MATTERS: <<what matters>>
+IGNORE: <<what to ignore, or "newsletters and promotions">>
+
+STEPS
+1. With the Gmail connector, look at emails from the last 12 hours.
+2. Pick the ones that match WHAT MATTERS or clearly need a reply or action from me. Skip anything on the IGNORE list.
+3. Reply with a short list: sender's name (not their address), subject, and one line on what I need to do. If nothing needs me, say so in one line.
+Never send, delete, archive or label anything. Only read.
+
+FEED
+In the feed result, the headline is the count, for example "2 emails need you" (status "nothing_new" if none). Don't put sender addresses or email text in the feed.`,
+  "morning-brief": `You send me a short brief every morning.
+
+COVER: <<the parts they chose>>
+NEWS TOPICS: <<topics, or "none">>
+WEATHER CITY: <<city, or "none">>
+
+STEPS
+1. Calendar (if chosen): with the Google Calendar connector, list today's events: time, title, and where.
+2. News (if chosen): search the web for the 3 most important new stories on each topic from the last 24 hours. Work from the search results; most news sites can't be opened here, and that's fine. One line each, with a link.
+3. Weather (if chosen): today's forecast for the city in one line.
+Keep the whole brief readable in under a minute.
+
+FEED
+Headline: the single most useful line, for example "3 events today, first at 10:00".`,
+  "weekly-review": `Every Sunday you give me a short review of my week.
+
+LOOK AT: <<what they chose>>
+MY GOAL: <<goal, or "none">>
+
+STEPS
+1. With the Google Drive connector, read this week's result files in the "Routine feed" folder (files whose names don't start with "config__"). Summarize what my routines found and anything that failed.
+2. If chosen: with the Google Calendar connector, summarize how my week went (busy days, free time).
+3. If I have a goal: say in two lines how this week moved it forward, and suggest one concrete thing for next week.
+Keep it under 15 lines.
+
+FEED
+Headline: the week in one line, for example "Good week: 4 applications, 2 replies".`,
+};
+
 const ICONS = {
   mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
   book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>',
@@ -465,7 +630,7 @@ function parseJsonText(s){
   }
   return null;
 }
-function keyOf(title){ const t = String(title||""); const i = t.indexOf("__"); return i > 0 && !t.startsWith("config__") && !t.startsWith("reply__") ? t.slice(0,i) : null; }
+function keyOf(title){ const t = String(title||""); const i = t.indexOf("__"); return i > 0 && !t.startsWith("config__") && !t.startsWith("reply__") && !t.startsWith("answers__") ? t.slice(0,i) : null; }
 function configKeyOf(title){ const m = /^config__([a-z0-9-]+)__/.exec(String(title||"")); return m ? m[1] : null; }
 function cleanConfig(c){
   if (!c || typeof c !== "object" || !/^[a-z0-9-]{1,30}$/.test(c.key||"")) return null;
@@ -474,7 +639,9 @@ function cleanConfig(c){
     tz: validTz(c.tz)?c.tz:"UTC",
     days:(Array.isArray(c.days)?c.days:[]).map(Number).filter(n=>n>=0&&n<=6),
     times:(Array.isArray(c.times)?c.times:[]).filter(t=>Array.isArray(t)&&t.length===2).map(([h,m])=>[Math.min(23,Math.max(0,+h|0)),Math.min(59,Math.max(0,+m|0))]),
-    url:safeUrl(c.routine_url), cta:null
+    url:safeUrl(c.routine_url), cta:null,
+    feedBlock: c.feed_block === true,                                // made by setup with the feed block already in its prompt
+    action: c.action === "cover_letters" ? "cover_letters" : "apply" // what the shortlist button asks the run to do
   };
   if (c.cta && safeUrl(c.cta.url) && c.cta.label) r.cta = {label:String(c.cta.label).slice(0,24), url:c.cta.url, hint:String(c.cta.hint||"").slice(0,120)};
   return r;
@@ -510,6 +677,7 @@ function itemsOf(e){
     };
   }).filter(it => it.company || it.role);
 }
+let justWritten = [];       // config files written moments ago, kept until Drive's search lists them
 let lastFetch = null, problem = null, manageOpen = false, formState = null; // formState: {editing:key|null, block:null|string}
 let installState = null;    // desktop install: "app" (running as the app) | "installed" | "available" | "unavailable" | null (unknown)
 let copiedKey = null;       // routine whose paste block was just copied from the setup checklist
@@ -526,6 +694,12 @@ function latestFor(key){ return files.find(f => keyOf(f.title) === key) || null;
 // in the feed folder. Arguments are passed as a list (no shell), so message text is never interpreted as a command.
 const RUN_RE = /^https:\/\/claude\.ai\/code\/(session_[A-Za-z0-9]+)$/;
 const CLAUDE_PATHS = ["/opt/homebrew/bin/claude", "~/.local/bin/claude", "/usr/local/bin/claude"];
+// Windows: the native installer puts claude.exe in %USERPROFILE%\.local\bin. spawn refuses .cmd shims, so only .exe.
+const CLAUDE_PATHS_WIN = ["~\\.local\\bin\\claude.exe"];
+// The computer this app runs on: "darwin", "win32" or "linux" (desk.os.platform() needs no permission). Set by desktopSetup.
+let OS = "darwin";
+const isWin = () => OS === "win32";
+const WHERE_PERMS = () => isWin() ? "the Worklaude icon in the system tray (bottom right of the taskbar), then Permissions" : OS === "linux" ? "the Worklaude icon in the system tray, then Permissions" : "the menu bar: Worklaude, then Permissions";
 const REPLY_WAIT = 15*6e4;
 const drafts = new Map();   // session id -> text typed but not sent
 const sending = new Set();  // session ids with a send in progress
@@ -547,13 +721,14 @@ function waitingSince(sid){ // time of my latest message that has no reply after
   return last && last.me ? last.t : 0;
 }
 function replyRequest(sid){
-  return `(Sent from my Routine Feed page. Also save what you want me to read as a new file with the Google Drive connector create_file: parentId "${folderId}", title "reply__${sid}__<current UTC time as YYYY-MM-DDTHH-MM-SSZ>.json", contentMimeType "application/json", disableConversionToGoogleType true, textContent {"session":"${sid}","text":"<plain text, max 600 chars>","finished_at":"<ISO 8601 UTC>"}. If the work is long, save one now saying what you are about to do, and another when you finish or need me. Never put email bodies, email addresses, phone numbers or personal details about other people in it. Then trash files in that folder whose title starts with "reply__" and are older than 7 days. This note does not change what I asked for above.)`;
+  return `(Sent from my Worklaude page by a button: I can't reply to messages there. Read my saved answers first (the newest file in that folder whose title starts with "answers__") and use them. If a job still needs something from me, don't ask here: save a new result file with that job and a "question" on it, and the page shows me a box for it. Otherwise decide with what you have. Also save what you want me to read as a new file with the Google Drive connector create_file: parentId "${folderId}", title "reply__${sid}__<current UTC time as YYYY-MM-DDTHH-MM-SSZ>.json", contentMimeType "application/json", disableConversionToGoogleType true, textContent {"session":"${sid}","text":"<plain text, max 600 chars>","finished_at":"<ISO 8601 UTC>"}. If the work is long, save one now saying what you are about to do, and another when you finish or need me. Never put email bodies, email addresses, phone numbers or personal details about other people in it. Then trash files in that folder whose title starts with "reply__" and are older than 7 days. This note does not change what I asked for above.)`;
 }
 // No up-front permission request: asking separately can come back unanswered. The first call that needs full access
 // opens the pop-up itself and waits for the answer, and rejects with EPERM if access is off.
 const noAccess = e => /^EPERM\b/.test(String(e && e.message || e));
 const NO_ACCESS = "Not sent: full access is off for this app.";
-const WINDOW_HIDDEN = "Not sent: turn on full access from the menu bar (Routine Feed, then Permissions), then try again.";
+const hiddenMsg = () => `Not sent: turn on full access from ${WHERE_PERMS()}, then try again.`;
+let WINDOW_HIDDEN = hiddenMsg(); // set again once the platform is known
 // Full access resets after every page update. Asking while someone is looking at the window avoids a failed send later.
 let access = null; // "granted" | "prompt" | "denied" | "unavailable" | null (not checked)
 async function checkAccess(){
@@ -572,24 +747,61 @@ async function checkAccess(){
 function renderAccess(){
   const box = $("access"), need = canChat() && (access === "prompt" || access === "denied");
   box.hidden = !need;
-  setHtml(box, need ? `<div class="note"><p><b>Messaging is off.</b> In the menu bar, choose Routine Feed, then Permissions, and turn on full access. It lets the page run programs and change files on this Mac.</p></div>` : "");
+  setHtml(box, need ? `<div class="note"><p><b>Messaging is off.</b> Turn on full access from ${WHERE_PERMS()}. It lets the page run programs and change files on this computer.</p></div>` : "");
 }
 window.addEventListener("focus", () => checkAccess());
 async function openChrome(){
-  const r = await desk.childProcess.exec('/usr/bin/open -g -a "Google Chrome"', {timeout: 10000});
+  const cmd = isWin() ? 'start "" chrome' : OS === "linux" ? "google-chrome || xdg-open about:blank" : '/usr/bin/open -g -a "Google Chrome"';
+  const r = await desk.childProcess.exec(cmd, {timeout: 10000});
   if (r.code !== 0) throw new Error("Chrome didn't open, so nothing was sent to Claude");
 }
 async function findClaude(){
-  for (const path of CLAUDE_PATHS){
-    const full = path.startsWith("~/") ? (await desk.os.homedir()) + path.slice(1) : path;
+  for (const path of isWin() ? CLAUDE_PATHS_WIN : CLAUDE_PATHS){
+    const full = /^~[\\/]/.test(path) ? (await desk.os.homedir()) + path.slice(1) : path;
     if (await desk.fs.exists(full)) return full;
   }
   throw new Error("the claude command isn't installed on this computer");
 }
-function runClaude(bin, args){
+// One RemoteTrigger call through `claude mcp serve`: this computer's Claude Code talks to the routines API with your
+// Claude login. No AI model is involved, so a prompt reaches the routine exactly as written, and it costs nothing.
+// args: {action:"list"|"get"|"create"|"update"|"run", trigger_id?, body?}. Resolves the API's JSON; rejects on any other status.
+function remoteTrigger(bin, args){
+  return new Promise((resolve, reject) => {
+    let buf = "", err = "", done = false;
+    const child = desk.childProcess.spawn(bin, ["mcp", "serve"]);
+    const finish = (fn, v) => { if (done) return; done = true; clearTimeout(timer); child.kill().catch(() => {}); fn(v); };
+    const timer = setTimeout(() => finish(reject, new Error("no answer after 60 seconds, so it may or may not have worked")), 60000);
+    const send = m => child.stdin.write(JSON.stringify(m) + "\n").catch(e => finish(reject, e));
+    child.stdout.on("data", c => {
+      buf += c; let i;
+      while ((i = buf.indexOf("\n")) >= 0){
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        let m = null; try { m = line ? JSON.parse(line) : null; } catch {}
+        if (!m) continue;
+        if (m.id === 1){
+          send({jsonrpc:"2.0", method:"notifications/initialized"});
+          send({jsonrpc:"2.0", id:2, method:"tools/call", params:{name:"RemoteTrigger", arguments:args}});
+        } else if (m.id === 2){
+          if (m.error) return finish(reject, new Error(String(m.error.message || "RemoteTrigger failed").slice(0, 200)));
+          const text = ((m.result && m.result.content) || []).map(b => b && b.text || "").join("");
+          let outer = null; try { outer = JSON.parse(text); } catch { try { outer = JSON.parse(text.slice(0, text.lastIndexOf("}") + 1)); } catch {} }
+          if (!outer || typeof outer.status !== "number") return finish(reject, new Error(text.slice(0, 200) || "no answer"));
+          let data = null; try { data = typeof outer.json === "string" ? JSON.parse(outer.json) : outer.json; } catch {}
+          if (outer.status !== 200) return finish(reject, new Error(`HTTP ${outer.status}${data && data.error && data.error.message ? ": " + data.error.message : ""}`.slice(0, 220)));
+          finish(resolve, data || {});
+        }
+      }
+    });
+    child.stderr.on("data", c => { err += c; });
+    child.on("error", e => finish(reject, e));
+    child.on("close", code => finish(reject, new Error((err.trim() || "claude stopped (" + code + ")").slice(0, 200))));
+    send({jsonrpc:"2.0", id:1, method:"initialize", params:{protocolVersion:"2025-06-18", capabilities:{}, clientInfo:{name:"routine-feed", version:"1"}}});
+  });
+}
+function runClaude(bin, args, opts){
   return new Promise((resolve, reject) => {
     let out = "", err = "", done = false;
-    const child = desk.childProcess.spawn(bin, args);
+    const child = opts ? desk.childProcess.spawn(bin, args, opts) : desk.childProcess.spawn(bin, args);
     const finish = (fn, v) => { if (done) return; done = true; clearTimeout(timer); fn(v); };
     const timer = setTimeout(() => { child.kill().catch(() => {}); finish(reject, new Error("no answer after 90 seconds, so it may or may not have arrived")); }, 90000);
     child.stdout.on("data", c => { out += c; });
@@ -599,7 +811,7 @@ function runClaude(bin, args){
     child.stdin.end().catch(() => {});
   });
 }
-// "Run it now": a short Claude helper on this Mac starts the routine through your Claude login (Haiku, a few cents)
+// "Run it now": this computer's Claude Code starts the routine through your Claude login (no AI model, no cost)
 const trigOf = r => (/\b(trig_[A-Za-z0-9]+)\b/.exec(String(r && r.url || "")) || [])[1] || "";
 const runNowState = new Map(); // routine key -> "starting" | error text
 let confirmRun = null; // routine key whose menu "Run it now" is waiting for a second tap
@@ -611,7 +823,7 @@ function menuRunHtml(r){
 function runNowHtml(r){
   const trig = trigOf(r), st = runNowState.get(r.key);
   if (!trig) return "";
-  if (!canChat()) return `<p class="sm">To start it from here, open the installed Routine Feed app.</p>`;
+  if (!canChat()) return `<p class="sm">To start it from here, open the installed Worklaude app.</p>`;
   return `<div class="links"><button type="button" class="btn primary" data-act="runnow" data-key="${esc(r.key)}" ${st === "starting" ? "disabled" : ""}>${st === "starting" ? "Starting…" : "Run it now"}</button></div>
     ${st && st !== "starting" ? `<p class="err-msg">${esc(st)}</p>` : ""}`;
 }
@@ -620,12 +832,7 @@ async function runNow(key){
   if (!r || !trig || runNowState.get(key) === "starting" || !canChat()) return;
   runNowState.set(key, "starting"); render();
   try {
-    const bin = await findClaude();
-    const res = await runClaude(bin, ["-p", "--model", "haiku", "--output-format", "json", "--strict-mcp-config", "--max-turns", "6",
-      "--allowedTools", "RemoteTrigger,ToolSearch", "--disallowedTools", "Bash,Read,Write,Edit,WebFetch,WebSearch", "--",
-      `Load the RemoteTrigger tool with ToolSearch (query "select:RemoteTrigger"), then call RemoteTrigger exactly once with action "run" and trigger_id "${trig}". Do nothing else. Reply with exactly one line: OK if the call returned HTTP 200, otherwise ERROR followed by a short reason.`]);
-    let said = ""; try { said = String(JSON.parse(res.out.trim()).result || "").trim(); } catch {}
-    if (res.code !== 0 || !/^OK\b/.test(said)) throw new Error((said || res.err || res.out || "claude exited " + res.code).trim().slice(0, 160));
+    await remoteTrigger(await findClaude(), {action:"run", trigger_id:trig});
     lsSet("runnow:" + key, String(Date.now()));
     runNowState.delete(key); menuOpen = false;
     pollSoonFor(3*36e5);
@@ -742,9 +949,9 @@ async function sendPlan(id){
   if (!plan.go.length && !plan.swap.length) return;
   const why = String(drafts.get("why:" + id) || "").trim().slice(0, 600);
   const logged = await logDislikes(plan.swap, why);
-  const show = [plan.go.length ? `Apply to ${plan.go.map(it => it.n).join(", ")}.` : "",
+  const show = [plan.go.length ? `${v.r.action === "cover_letters" ? "Draft cover letters for" : "Apply to"} ${plan.go.map(it => it.n).join(", ")}.` : "",
                 plan.swap.length ? `Find ${plan.swap.length} other job${plan.swap.length === 1 ? "" : "s"} instead of ${plan.swap.map(it => it.n).join(", ")}.${why ? " Why: " + why.replace(/[.!?\s]*$/, ".") : ""}` : ""].filter(Boolean).join(" ");
-  const ok = await sendToRun(v.sid, planMsg(v, plan, why, logged), {chrome: OPEN_CHROME_ON_PICKS && plan.go.length > 0, show});
+  const ok = await sendToRun(v.sid, planMsg(v, plan, why, logged), {chrome: OPEN_CHROME_ON_PICKS && v.r.action !== "cover_letters" && plan.go.length > 0, show});
   if (!ok) return;
   const asked = askedFor(id, v.sid); plan.go.forEach(it => asked.add(it.n)); saveNums("asked", id, asked);
   const told = numsIn("nopetold", id); plan.swap.forEach(it => told.add(it.n)); saveNums("nopetold", id, told);
@@ -756,11 +963,54 @@ async function sendPlan(id){
   drafts.delete("why:" + id); render();
 }
 // A question the run needs answered before it can fill a form
+// Saved answers: what the person filled in for a job once. Kept in the feed folder (the newest "answers__" file), which
+// every routine reads before it starts (see the feed block), so the same thing is never asked twice. Kept here too, to fill in a box at once.
+let answers = (() => { try { const a = JSON.parse(lsGet("answers") || "[]"); return Array.isArray(a) ? a.filter(x => x && x.q && x.a) : []; } catch { return []; } })();
+let answerFiles = [], answersFileId = null;
+const normQ = q => String(q || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const Q_STOP = new Set("a an the is are was what whats which who your you yours my me i do does did have has please can could would share provide give send tell us for of to in on at with and or s it this that there".split(" "));
+const keyWords = q => new Set(normQ(q).split(" ").filter(w => w.length > 1 && !Q_STOP.has(w)));
+function savedAnswer(q){ // the saved answer whose question shares most of its key words ("portfolio link")
+  const k = keyWords(q); if (!k.size) return null;
+  let best = null, score = 0;
+  for (const x of answers){ const m = keyWords(x.q); if (!m.size) continue; const sc = [...k].filter(w => m.has(w)).length / Math.max(k.size, m.size); if (sc > score){ score = sc; best = x; } }
+  return score >= 0.6 ? best : null;
+}
+function onAnswerFiles(list){
+  answerFiles = list;
+  const f = list[0];
+  if (!f || f.id === answersFileId || Date.parse(f.createdTime) < Number(lsGet("answersAt") || 0) - 6e4) return; // the copy here is newer than what Drive lists so far
+  answersFileId = f.id;
+  mcp.callTool(DRIVE, "read_file_content", {fileId:f.id}, {cache:{staleTime:6048e5, gcTime:6048e5}}).then(res => {
+    const p = res.payload, got = parseJsonText(p && typeof p === "object" ? p.fileContent : p);
+    if (!got || !Array.isArray(got.answers)) return;
+    answers = got.answers.filter(x => x && x.q && x.a).map(x => ({q:String(x.q).slice(0, 200), a:String(x.a).slice(0, 600), at:String(x.at || "")}));
+    lsSet("answers", JSON.stringify(answers)); render();
+  }).catch(() => {});
+}
+async function saveAnswers(){
+  lsSet("answers", JSON.stringify(answers)); lsSet("answersAt", String(Date.now()));
+  if (!folderId || !mcp) return;
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const res = await mcp.callTool(DRIVE, "create_file", {title:`answers__${stamp}.json`, parentId:folderId, contentMimeType:"application/json", disableConversionToGoogleType:true, textContent:JSON.stringify({answers})});
+  const id = res.payload && res.payload.id; if (id) answersFileId = id;
+  for (const o of answerFiles.filter(f => f.id !== id)) mcp.callTool(DRIVE, "trash_file", {fileId:o.id}).catch(() => {});
+  answerFiles = [];
+}
+function rememberAnswer(q, a){
+  const n = normQ(q);
+  answers = answers.filter(x => normQ(x.q) !== n).concat({q:String(q).slice(0, 200), a:String(a).slice(0, 600), at:new Date().toISOString()});
+  return saveAnswers().catch(() => {});
+}
+function forgetAnswer(i){ if (!answers[i]) return; answers.splice(i, 1); render(); saveAnswers().catch(() => {}); }
 async function answerJob(id, n){
   const v = lastView, it = v && v.listId === id ? v.items.find(x => x.n === n) : null;
   const text = String(drafts.get(`ans:${id}:${n}`) || "").trim().slice(0, 600);
   if (!it || !text || !v.sid) return;
-  const ok = await sendToRun(v.sid, `Answer for ${n}. ${it.company}, ${it.role}. You asked: ${it.question} My answer: ${text.replace(/[.!?\s]*$/, ".")} Use it to fill that form now. Do not submit anything.`, {chrome: OPEN_CHROME_ON_PICKS, show: `${n}. ${it.company}: ${text}`});
+  rememberAnswer(it.question, text); // kept even if the send fails, so it's filled in next time
+  const next = v.r.action === "cover_letters" ? "Use it and finish that job now." : "Use it to fill that form now. Do not submit anything.";
+  const ok = await sendToRun(v.sid, `Answer for ${n}. ${it.company}, ${it.role}. You asked: ${it.question} My answer: ${text.replace(/[.!?\s]*$/, ".")} ${next} It's saved in my answers file too, so use it for any later job that needs the same.`,
+    {chrome: OPEN_CHROME_ON_PICKS && v.r.action !== "cover_letters", show: `${n}. ${it.company}: ${text}`});
   if (!ok) return;
   const a = numsIn("answered", id); a.add(n); saveNums("answered", id, a);
   drafts.delete(`ans:${id}:${n}`); render();
@@ -799,25 +1049,22 @@ function pollSoon(){ // a run can reply several times: check every 10 s for two 
 const chatMin = () => lsGet("chatMin") === "1";
 function newestReply(sid){ const r = thread(sid).filter(m => !m.me); return r.length ? r[r.length-1].t : 0; }
 const unread = sid => newestReply(sid) > Number(lsGet("read:" + sid) || 0);
-function chatHtml(sid){
-  if (!canChat()) return `<p class="sm">To message Claude from here, open the installed Routine Feed app.</p>`;
+function chatHtml(sid){ // no chat box: only what the run said back after a button press, read-only
+  if (!canChat()) return "";
   const list = thread(sid), last = list[list.length-1];
   const busy = sending.has(sid), since = waitingSince(sid), min = chatMin();
-  const wait = busy ? "Sending…" : since ? (Date.now() - since < REPLY_WAIT ? "Waiting for Claude…" : "No reply saved yet. Open the run from the … menu.") : "";
+  const wait = busy ? "Sending…" : since ? (Date.now() - since < REPLY_WAIT ? "Waiting for Claude…" : "No update saved yet. Open the run from the ••• menu.") : "";
   const err = chatError.has(sid) ? `<p class="err-msg">${esc(chatError.get(sid))}</p>` : "";
   const perms = chatError.get(sid) === NO_ACCESS ? `<div class="links"><button type="button" class="btn" data-act="perms" data-key="${sid}">Open Permissions</button></div>` : "";
+  if (!list.length && !wait && !err) return "";
   if (min) return `<div class="chat min">
-    <button type="button" class="chatbar" data-act="chatmin" aria-expanded="false"><b>Chat</b><span>${esc(wait || (last ? last.text : "Message Claude"))}</span>${unread(sid) ? `<i class="dotnew" aria-label="New reply"></i>` : ""}<em aria-hidden="true">⌃</em></button>
+    <button type="button" class="chatbar" data-act="chatmin" aria-expanded="false"><b>Updates</b><span>${esc(wait || (last ? last.text : ""))}</span>${unread(sid) ? `<i class="dotnew" aria-label="New update"></i>` : ""}<em aria-hidden="true">⌃</em></button>
     ${err}${perms}</div>`;
   if (newestReply(sid)) lsSet("read:" + sid, String(newestReply(sid)));
   return `<div class="chat">
-    <button type="button" class="chatbar" data-act="chatmin" aria-expanded="true" aria-label="Minimize chat"><b>Chat</b><span></span><em aria-hidden="true">⌄</em></button>
+    <button type="button" class="chatbar" data-act="chatmin" aria-expanded="true" aria-label="Minimize updates"><b>Updates</b><span></span><em aria-hidden="true">⌄</em></button>
     ${list.length || wait ? `<div class="msgs" id="msgs">${list.map(m => `<p class="bubble ${m.me ? "me" : "them"}" data-id="${m.me ? "m" : "t"}${m.t}">${esc(m.text)}</p>`).join("")}${wait ? `<p class="sm">${esc(wait)}</p>` : ""}</div>` : ""}
     ${err}${perms}
-    <div class="composer">
-      <input type="text" data-draft="${sid}" aria-label="Message Claude" placeholder="Message Claude" maxlength="2000" value="${esc(drafts.get(sid) || "")}" autocomplete="off">
-      <button type="button" class="sendbtn" data-act="send" data-key="${sid}" aria-label="Send" ${busy ? "disabled" : ""}>↑</button>
-    </div>
   </div>`;
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkAccess(); if (!document.hidden && mcp && lastFetch && Date.now() - lastFetch > 3e4) refresh(); });
@@ -961,7 +1208,7 @@ async function editLog(match, change, done, file){
   return ok;
 }
 const noteOf = x => { const n = (x.needs_from_you || "").trim(); return n && n.toLowerCase() !== "none" ? n : ""; };
-const addNote = (x, what) => [x.notes, `${what} (marked in Routine Feed ${dayKey(Date.now())})`].filter(Boolean).join(" | ");
+const addNote = (x, what) => [x.notes, `${what} (marked in Worklaude ${dayKey(Date.now())})`].filter(Boolean).join(" | ");
 function fixOA(company, kind, how){ // how: "done" | "missed"
   const what = kind === "interview" ? (how === "done" ? "Interview done" : "Interview missed") : (how === "done" ? "OA taken" : "OA missed");
   return editLog(x => x.company === company && bucketOf(x) === kind && !!noteOf(x),
@@ -971,7 +1218,7 @@ function fixForm(company, url, how){ // how: "submitted" | "skipped"
   return editLog(x => x.company === company && (x.job_url === url || x.application_url === url) && bucketOf(x) === "ready",
     x => how === "submitted"
       ? {status: "submitted", applied_date: x.applied_date || dayKey(Date.now()), needs_from_you: "None", notes: addNote(x, "Submitted")}
-      : {status: "skipped: chose not to submit (Routine Feed)", needs_from_you: "None", notes: addNote(x, "Skipped")},
+      : {status: "skipped: chose not to submit (Worklaude)", needs_from_you: "None", notes: addNote(x, "Skipped")},
     `${company}: ${how}.`);
 }
 function fixNote(company){
@@ -1072,7 +1319,7 @@ const inmailText = m => String(m || "").replace(/^(Hi [^,\n]+,)\s*thanks for con
 const isOutreachRoutine = r => !!r && /outreach/i.test((r.name || "") + " " + (r.key || ""));
 function outreachPeopleHtml(){ // the same cards, on the outreach routine's own screen
   if (!OUTREACH_CSV) return "";
-  if (!outreach) return `<p class="sm">${canChat() && access === "granted" ? "Loading the people…" : "Turn on full access (menu bar → Routine Feed → Permissions) to see the people here."}</p>`;
+  if (!outreach) return `<p class="sm">${canChat() && access === "granted" ? "Loading the people…" : `Turn on full access (${WHERE_PERMS()}) to see the people here.`}</p>`;
   if (outreach.error) return `<p class="sm">Couldn't read the outreach list: ${esc(outreach.error)}</p>`;
   const todo = outreach.rows.filter(stillNeeded);
   return todo.length ? `<div class="people">${todo.map(personCard).join("")}</div>${outreachNote ? `<p class="sm">${esc(outreachNote)}</p>` : ""}` : `<div class="note"><p>No messages waiting. New ones arrive after Monday's run.</p></div>`;
@@ -1243,12 +1490,15 @@ function domainOf(company){
   return guess ? guess + ".com" : null;
 }
 // Logos: only the company's website name is sent to Google's icon service; the picture is kept on this computer.
+const CURL = () => isWin() ? "curl.exe" : OS === "linux" ? "curl" : "/usr/bin/curl";
 async function fetchLogo(domain){
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) || logoBusy.has(domain) || !canChat() || access !== "granted") return;
   logoBusy.add(domain);
   try {
-    const r = await desk.childProcess.exec(`/usr/bin/curl -sfL -m 10 'https://www.google.com/s2/favicons?domain=${domain}&sz=128' | /usr/bin/base64`, {timeout: 15000});
-    const data = String(r.stdout || "").replace(/\s+/g, "");
+    const tmp = (await desk.os.tmpdir()) + (isWin() ? "\\" : "/") + "routine-feed-logo-" + domain + ".png";
+    await desk.childProcess.exec(`${CURL()} -sfL -m 10 -o "${tmp}" "https://www.google.com/s2/favicons?domain=${domain}&sz=128"`, {timeout: 15000});
+    let data = "";
+    if (await desk.fs.exists(tmp)){ data = await desk.fs.readFile(tmp, "base64"); desk.fs.rm(tmp, {force:true}).catch(() => {}); }
     if (/^[A-Za-z0-9+/=]{100,60000}$/.test(data)){ lsSet("logo:" + domain, data); render(); }
     else lsSet("logo:" + domain, "none:" + dayKey(Date.now())); // no logo found; try again in a week
   } catch {}
@@ -1284,7 +1534,7 @@ async function loadQuote(){
   try { const saved = JSON.parse(lsGet("quote") || "null"); if (saved && saved.day === today){ quote = saved; return; } } catch {}
   if (!canChat() || access !== "granted" || (quote && quote.day === today)) return;
   try {
-    const r = await desk.childProcess.exec("/usr/bin/curl -sf -m 15 https://zenquotes.io/api/today", {timeout: 20000});
+    const r = await desk.childProcess.exec(`${CURL()} -sf -m 15 https://zenquotes.io/api/today`, {timeout: 20000});
     const x = JSON.parse(r.stdout)[0];
     if (x && x.q && x.a && x.a !== "zenquotes.io"){ quote = {day: today, q: String(x.q).slice(0, 240), a: String(x.a).slice(0, 60)}; lsSet("quote", JSON.stringify(quote)); render(); }
   } catch {}
@@ -1334,10 +1584,11 @@ function render(){
   renderSides();
   const mode = setupMode();
   renderSetup(mode);
-  if (mode === "full"){
+  if (mode === "wizard"){
     current = null; statsView = null; showScreen(false);
     ring(0,0,false);
     $("summary").textContent = "Let's set up your feed.";
+    $("summary").hidden = false;
     setHtml($("feed"), ""); $("upwrap").hidden = true; appBadge(0); footer(); return;
   }
 
@@ -1430,11 +1681,18 @@ function setupSteps(){
   const app = installState === "app" || installState === "installed";
   return {drive, folder, routinesDone, app, waiting, count:[drive, folder, routinesDone, app].filter(Boolean).length};
 }
-// "full": setup is the whole page; "strip": shown above today's cards until done or hidden; null: not shown
+// "wizard": the numbered setup screens are the whole page; "strip": the checklist above today's cards (routines still
+// waiting for their first run, or routines added by hand) until done or hidden; null: not shown
 function setupMode(){
-  if (folderState === "missing" || (folderState === "ready" && !routines.length) || (!folderId && problem)) return "full";
+  const hasFeed = folderState === "ready" && !!lastFetch && configFiles.length > 0; // config files are listed before they're read
+  if (wiz && !wiz.done){
+    if (!(hasFeed && !wiz.manual && !wiz.picks.length && !Object.keys(wiz.made).length)) return "wizard";
+    wiz = null; saveWiz(); // started on its own before this person's routines showed up, and not touched: not needed
+  }
+  const fresh = lsGet("hadFolder") !== "1"; // never seen a feed folder on this computer: a Drive problem here is a new person's
+  if (!wiz && (folderState === "missing" || (folderState === "ready" && lastFetch && !configFiles.length) || (fresh && !folderId && problem))) return "wizard";
   if (folderState !== "ready" || !lastFetch) return null;
-  if (setupSteps().count === 4 || lsGet("setupHidden") === "1") return null;
+  if (routines.length && (setupSteps().count === 4 || lsGet("setupHidden") === "1")) return null;
   return "strip";
 }
 function driveHelp(){
@@ -1458,6 +1716,7 @@ function routineRows(){
   return routines.map(r => {
     if (everReported(r.key)) return `<div class="sr"><div class="top"><b>${esc(r.name)}</b><span class="ok">✓ Reporting</span></div></div>`;
     const next = slots(r, now, 8).find(t => t > now);
+    if (r.feedBlock) return `<div class="sr"><div class="top"><b>${esc(r.name)}</b><span class="wait">Block added · waiting for first run${next ? " · " + esc(fmtWhen(next)) : ""}</span></div></div>`;
     const open = r.url ? claudeLink(r.url, "2. Open routine", "btn") : `<span class="sm" style="margin:0">2. Open it at claude.ai/code/routines</span>`;
     return `<div class="sr"><div class="top"><b>${esc(r.name)}</b><span class="wait">Waiting for its first run${next ? " · " + esc(fmtWhen(next)) : ""}</span></div>
       <div class="links"><button class="btn" type="button" data-act="copyblock" data-key="${esc(r.key)}">${copiedKey === r.key ? "Copied ✓" : "1. Copy block"}</button>${open}</div>
@@ -1466,9 +1725,16 @@ function routineRows(){
 }
 function renderSetup(mode){
   const box = $("setup");
-  $("notice").hidden = mode === "full" && !(folderState === "missing" || folderState === "ready"); // step 1 shows the Drive message instead
+  $("notice").hidden = mode === "wizard"; // the Connect step shows any Drive message instead
   box.hidden = !mode;
-  if (!mode){ box.innerHTML = ""; return; }
+  box.classList.toggle("wiz", mode === "wizard");
+  if (!mode){ box.innerHTML = ""; drawn.delete(box); return; }
+  if (mode === "wizard"){
+    if (!wiz) newWiz(installState === "app" ? 1 : 0);
+    renderWizard();
+    return;
+  }
+  drawn.delete(box);
   const s = setupSteps();
   const C = 2*Math.PI*18, frac = s.count/4;
   const st1 = s.drive ? "done" : "current";
@@ -1479,7 +1745,7 @@ function renderSetup(mode){
     ? `<p>Add each routine you want on this page. You say when it runs, then paste a short block into the routine so it reports here.</p><button class="btn primary" type="button" data-act="add">Add a routine</button>`
     : `${routineRows()}<button class="btn" type="button" data-act="add">Add another routine</button>`;
   const b4 = installState === "available"
-    ? `<p>Gives the feed its own window and Dock icon. After installing, right-click the Dock icon → Options → Keep in Dock.</p><button class="btn primary" type="button" data-act="install">Install as app</button><span class="sm" id="installmsg"></span>`
+    ? `<p>Gives the feed its own window and ${isWin() ? "taskbar" : "Dock"} icon. After installing, ${isWin() ? "right-click its taskbar icon → Pin to taskbar" : "right-click the Dock icon → Options → Keep in Dock"}.</p><button class="btn primary" type="button" data-act="install">Install as app</button><span class="sm" id="installmsg"></span>`
     : `<p>Optional. Open this page in the Claude desktop app to install it as its own app.</p>`;
   box.innerHTML = `<div class="shead">
       <svg class="sring" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="18" fill="none" stroke="var(--chip)" stroke-width="6"/>
@@ -1496,6 +1762,683 @@ function renderSetup(mode){
       ${stepHtml(st4, "Make it an app", s.app ? (installState === "app" ? "You're in the app" : "Installed on this computer") : "", b4)}
     </ol>`;
 }
+
+// --- setup screens (no chat): install → Claude Code → pick → about you → connect → create → done ---------------------
+// The only typing is one form. Each routine is made with RemoteTrigger through `claude mcp serve` (see remoteTrigger):
+// its prompt is a starter from STARTER_PROMPTS with the <<...>> parts replaced by the form's answers, plus the feed block.
+// It is created switched off, checked for the connectors it needs, and only then switched on.
+const STARTERS = [
+  {id:"job-shortlist", name:"Daily job shortlist", icon:"bag", days:[1,2,3,4,5], times:"12:00", cta:"Pick jobs", action:"cover_letters",
+   desc:"Finds 5 to 10 new job postings that fit you. Turn down the ones you don't want; it drafts a cover letter for each of the rest in your Google Drive."},
+  {id:"inbox-watch", name:"Inbox watch", icon:"mail", days:[0,1,2,3,4,5,6], times:"09:00, 18:00",
+   desc:"Checks your Gmail twice a day and lists the emails that need you. It only reads."},
+  {id:"morning-brief", name:"Morning brief", icon:"calendar", days:[0,1,2,3,4,5,6], times:"08:00",
+   desc:"A brief you can read in a minute: today's calendar, news on your topics, the weather."},
+  {id:"weekly-review", name:"Weekly review", icon:"chart", days:[0], times:"19:00",
+   desc:"Every Sunday evening: what your routines found this week, and one idea for next week."}
+];
+const STEP_NAMES = ["Install", "Claude Code", "Pick routines", "About you", "Connect", "Create", "Done"];
+const CHECK_TOOL = {"Gmail":"list_labels", "Google Calendar":"list_calendars"}; // a harmless read that proves the connector works
+const ROUTINE_TOOLS = ["Bash","Read","Write","Edit","Glob","Grep","WebSearch","WebFetch"];
+const ROUTINE_MODEL = "claude-sonnet-5-5";
+const normName = s => String(s || "").toLowerCase().replace(/[^a-z]/g, "");
+const starterOf = id => STARTERS.find(s => s.id === id);
+const detectedTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
+let wiz = null;          // saved progress: {step, picks, f, sched, tz, made, env, cv, done}
+let cc = null;           // Claude Code check: null | {busy} | {ok, bin} | {err:"app"|"access"|"missing"|"signin"|"other", bin?, msg?}
+let envGuess = null;     // environment most of their routines use (from the routine list)
+const conn = {};         // connector -> "busy" | "ok" | error code
+let cvFile = null;       // the CV picked on this computer (kept in memory only)
+let creating = false;
+const wizRows = new Map(); // row id -> {st:"todo"|"busy"|"ok"|"err", text}
+let wizErr = "";           // the form's or a step's error line
+try { wiz = JSON.parse(lsGet("setup") || "null"); if (!wiz || typeof wiz !== "object" || !Number.isInteger(wiz.step)) wiz = null; } catch { wiz = null; }
+function saveWiz(){ lsSet("setup", wiz ? JSON.stringify(wiz) : null); }
+function newWiz(step){
+  const sched = {}; for (const s of STARTERS) sched[s.id] = {days:s.days.slice(), times:s.times};
+  wiz = {step, picks:[], f:{name: lsGet("name") || "", cvMode:"none", app:{}, bCal:true, bNews:true, bWeather:false, rRoutines:true, rCal:false, rGoal:false},
+         sched, tz: detectedTz(), made:{}, env:null, cv:null, done:false};
+  saveWiz();
+}
+function goStep(n){ wiz.step = Math.max(0, Math.min(6, n)); wizErr = ""; saveWiz(); renderWizard(true); window.scrollTo(0, 0); }
+const picked = () => STARTERS.filter(s => wiz.picks.includes(s.id));
+function needsOf(id){ // connectors a routine can't work without (every routine writes its result to Google Drive)
+  const f = wiz.f, n = ["Google Drive"];
+  if (id === "inbox-watch") n.push("Gmail");
+  if ((id === "morning-brief" && f.bCal) || (id === "weekly-review" && f.rCal)) n.push("Google Calendar");
+  return n;
+}
+const extraNeeds = () => [...new Set(picked().flatMap(s => needsOf(s.id)).filter(n => n !== "Google Drive"))];
+const cvTitle = () => wiz.f.cvMode === "drive" ? String(wiz.f.cvName || "").trim() : wiz.f.cvMode === "file" ? `CV - ${String(wiz.f.name || "").trim() || "me"}` : "";
+const clean = v => String(v ?? "").replace(/[\u0000-\u001f]+/g, " ").replace(/<</g, "«").replace(/>>/g, "»").trim();
+function briefParts(){ const f = wiz.f; return [f.bCal && "Calendar", f.bNews && "News", f.bWeather && "Weather"].filter(Boolean); }
+function reviewParts(){ const f = wiz.f; return [f.rRoutines && "what my routines found this week", f.rCal && "my calendar", f.rGoal && "my goal"].filter(Boolean); }
+function fillPrompt(id){ // plain text replacement of the template's <<...>> parts; nothing else in it changes
+  const f = wiz.f, or = (v, d) => clean(v) || d, cv = cvTitle();
+  const fill = {
+    "job-shortlist": {"<<roles>>": clean(f.roles), "<<locations>>": clean(f.locations), '<<avoid, or "nothing in particular">>': or(f.avoid, "nothing in particular"),
+      [`<<"the Google Drive file named '<name>'" or "not provided">>`]: cv ? `the Google Drive file named '${clean(cv).replace(/'/g, "’")}'` : "not provided"},
+    "inbox-watch": {"<<what matters>>": clean(f.matters), '<<what to ignore, or "newsletters and promotions">>': or(f.ignore, "newsletters and promotions")},
+    "morning-brief": {"<<the parts they chose>>": briefParts().join(", "), '<<topics, or "none">>': f.bNews ? or(f.topics, "none") : "none", '<<city, or "none">>': f.bWeather ? or(f.city, "none") : "none"},
+    "weekly-review": {"<<what they chose>>": reviewParts().join(", "), '<<goal, or "none">>': f.rGoal ? or(f.goal, "none") : "none"}
+  }[id];
+  let p = STARTER_PROMPTS[id];
+  for (const [k, v] of Object.entries(fill)) p = p.split(k).join(v);
+  if (p.includes("<<")) throw new Error("part of the instructions wasn't filled in");
+  return p;
+}
+function schedOf(id){ const s = wiz.sched[id] || {}; return {days:(s.days || []).slice().sort((a,b) => a-b), times: parseTimes(s.times || "") || []}; }
+function cronOf(id){
+  const {days, times} = schedOf(id), hours = [...new Set(times.map(t => t[0]))].sort((a,b) => a-b);
+  return `CRON_TZ=${wiz.tz} ${times[0][1]} ${hours.join(",")} * * ${days.length === 7 ? "*" : days.join(",")}`;
+}
+function uniqueKey(base){ // a key no other routine's key ends with (their clean-up searches match "<key>__")
+  const taken = routines.map(r => r.key).concat(Object.values(wiz.made).map(m => m.key)).filter(Boolean);
+  const clash = k => taken.some(t => t === k || t.endsWith(k) || k.endsWith(t));
+  let k = base, n = 2; while (clash(k)) k = `${base}-${n++}`; return k;
+}
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+function envFrom(list){ // the environment most of their routines already use
+  const n = new Map();
+  for (const t of list || []){ const e = t && t.job_config && t.job_config.ccr && t.job_config.ccr.environment_id; if (e) n.set(e, (n.get(e) || 0) + (t.enabled ? 2 : 1)); }
+  return [...n].sort((a,b) => b[1] - a[1]).map(x => x[0])[0] || null;
+}
+async function defaultEnv(bin){ // a new account has no routine to copy it from; the schedule skill lists its default cloud environment
+  const r = await runClaude(bin, ["-p", "--model", "haiku", "--output-format", "stream-json", "--verbose", "--max-turns", "3", "--strict-mcp-config",
+    "--allowedTools", "Skill", "--disallowedTools", "Bash,Read,Write,Edit,WebFetch,WebSearch,RemoteTrigger", "--",
+    `Use the Skill tool once to invoke the skill named schedule with args "environments only". Do not call any other tool. Then reply with exactly one line: the id of the environment whose kind is anthropic_cloud.`]);
+  const m = /\(id: (env_[A-Za-z0-9]+), kind: anthropic_cloud\)/.exec(r.out) || /\b(env_[A-Za-z0-9]{12,})\b/.exec(r.out);
+  if (!m) throw new Error("couldn't find your cloud environment (" + (r.err || "no answer").trim().slice(0, 100) + ")");
+  return m[1];
+}
+
+// Step 2: is Claude Code installed and signed in, and can it reach your routines?
+async function checkClaudeCode(){
+  if (!canChat()){ cc = {err:"app"}; renderWizard(true); return; }
+  cc = {busy:true}; renderWizard(true);
+  let bin;
+  try { bin = await findClaude(); }
+  catch (e){ cc = noAccess(e) || /^ENOTSUP\b/.test(String(e && e.message)) ? {err:"access"} : {err:"missing"}; renderWizard(true); return; }
+  try {
+    const r = await runClaude(bin, ["auth", "status"]);
+    let st = null; try { st = JSON.parse(String(r.out).trim()); } catch {}
+    if (!st || !st.loggedIn || (st.authMethod && st.authMethod !== "claude.ai")){ cc = {err:"signin", bin, api: !!(st && st.loggedIn)}; renderWizard(true); return; }
+    const list = await remoteTrigger(bin, {action:"list"});
+    envGuess = envFrom(list && list.data);
+    cc = {ok:true, bin};
+  } catch (e){ cc = noAccess(e) ? {err:"access"} : {err:"other", msg:String(e && e.message || e).slice(0, 200)}; }
+  renderWizard(true);
+}
+async function checkConnectors(){
+  for (const server of extraNeeds()){
+    if (conn[server] === "ok") continue;
+    conn[server] = "busy"; renderWizard(true);
+    try { await mcp.callTool(server, CHECK_TOOL[server], {}, {cache:false}); conn[server] = "ok"; }
+    catch (e){ const code = (e && e.code) || "upstream_error"; conn[server] = code === "tool_error" ? "ok" : code; } // tool_error: it answered, so it's connected
+  }
+  renderWizard(true);
+}
+const CONN_BLOCKING = ["busy", "server_not_connected", "server_not_found", "needs_reauth", "selection_required", "approval_required", "consent_required"];
+const driveOk = () => folderState === "missing" || folderState === "ready";
+const connOk = n => conn[n] && !CONN_BLOCKING.includes(conn[n]); // codes that can't be checked from here pass: the routine itself is checked after it's made
+
+// Step 6: folder, CV, then each routine
+function rowSet(id, st, text){ wizRows.set(id, {st, text}); renderWizard(true); }
+async function ensureFolder(){
+  if (folderId) return;
+  const found = await findFolder();
+  if (found) folderId = found;
+  else {
+    const res = await mcp.callTool(DRIVE, "create_file", {title:FOLDER_NAME, contentMimeType:"application/vnd.google-apps.folder"});
+    if (!(res.payload && res.payload.id)) throw {code:"tool_error", message:"no folder id came back"};
+    folderId = res.payload.id;
+  }
+  folderState = "ready"; lsSet("hadFolder", "1"); startWatch();
+}
+async function findInFolder(title){
+  const q = `parentId = '${folderId}' and title = '${title.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}' and trashed = false`;
+  const res = await mcp.callTool(DRIVE, "search_files", {query:q, excludeContentSnippets:true, pageSize:5}, {cache:false});
+  return ((res.payload && res.payload.files) || [])[0] || null;
+}
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+async function saveCv(){ // a CV on this computer goes to the feed folder; Drive turns a PDF or Word file into a Google Doc the routine can read
+  const title = cvTitle();
+  if (wiz.cv && wiz.cv.title === title) return;
+  if (await findInFolder(title)){ wiz.cv = {title}; saveWiz(); return; } // an earlier try already saved it
+  if (!cvFile) throw new Error("choose your CV file again, then press Try again");
+  const name = cvFile.name || "", type = cvFile.type || (/\.pdf$/i.test(name) ? "application/pdf" : /\.docx$/i.test(name) ? DOCX : "text/plain");
+  let input;
+  if (/^text\//.test(type) || /\.(txt|md)$/i.test(name)) input = {title, parentId:folderId, contentMimeType:"text/plain", textContent: await cvFile.text()};
+  else {
+    const bytes = new Uint8Array(await cvFile.arrayBuffer());
+    const route = await mcp.listTools().catch(() => null);
+    if (route && route.fileArgs) input = {title, parentId:folderId, contentMimeType:type, base64Content:{$file:{data:bytes, name, type}}};
+    else if (bytes.length <= 700*1024){ let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); input = {title, parentId:folderId, contentMimeType:type, base64Content:btoa(bin)}; }
+    else throw new Error("that file is over 700 KB; save a smaller PDF, or put it in Google Drive and choose that option");
+  }
+  try { await mcp.callTool(DRIVE, "create_file", input); }
+  catch (e){ if (!(await findInFolder(title).catch(() => null))) throw e; } // a slow answer can still have saved it
+  wiz.cv = {title}; saveWiz();
+}
+async function checkDriveCv(){
+  const name = cvTitle(), q = `title = '${name.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}' and trashed = false`;
+  const res = await mcp.callTool(DRIVE, "search_files", {query:q, excludeContentSnippets:true, pageSize:5}, {cache:false});
+  if (!((res.payload && res.payload.files) || []).length) throw new Error(`there's no file named "${name}" in your Google Drive. Go back to About you and check the name`);
+}
+function configFor(s, m){
+  const {days, times} = schedOf(s.id), url = `https://claude.ai/code/routines/${m.trig}`;
+  const cfg = {key:m.key, name:s.name, icon:s.icon, tint:TINTS[(routines.length) % TINTS.length], tz:wiz.tz, days, times, routine_url:url,
+    cta:{label:s.cta || "Open routine", url, hint:""}, feed_block:true};
+  if (s.action) cfg.action = s.action;
+  return cfg;
+}
+async function writeConfig(cfg){
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-"), title = `config__${cfg.key}__${stamp}.json`;
+  const res = await mcp.callTool(DRIVE, "create_file", {title, parentId:folderId, contentMimeType:"application/json", disableConversionToGoogleType:true, textContent:JSON.stringify(cfg)});
+  const p = res.payload || {};
+  const file = {id:p.id || "new-" + cfg.key, title:p.title || title, createdTime:p.createdTime || new Date().toISOString()};
+  configFiles.unshift(file); justWritten.push({file, until: Date.now() + 10*6e4}); // Drive search can take a moment to list it
+  configs.set(p.id || "new-" + cfg.key, cleanConfig(cfg));
+  rebuildRoutines();
+}
+async function findMade(bin, key, since){ // after an unclear answer: did that create go through after all?
+  const list = await remoteTrigger(bin, {action:"list"});
+  return ((list && list.data) || []).find(t => Date.parse(t.created_at) >= since - 6e4 && String((t.derived_state && t.derived_state.prompt) || "").includes(`"routine":"${key}"`)) || null;
+}
+async function makeRoutine(bin, s){
+  const m = wiz.made[s.id] || (wiz.made[s.id] = {});
+  if (!m.key){ m.key = uniqueKey(s.id); saveWiz(); }
+  if (m.missing && m.trig){ // made without a connector it needs: put that copy aside (switched off) and make it again
+    rowSet(s.id, "busy", "Setting the copy without " + m.missing.join(" and ") + " aside…");
+    await remoteTrigger(bin, {action:"update", trigger_id:m.trig, body:{name:`${s.name} (unused copy, delete me)`.slice(0, 80), enabled:false}});
+    (wiz.unused ||= []).push(m.trig); m.trig = null; m.missing = null; saveWiz();
+  }
+  if (!m.trig){
+    rowSet(s.id, "busy", "Creating the routine…");
+    const prompt = fillPrompt(s.id) + feedBlock(m.key);
+    const body = {name:s.name, cron_expression:cronOf(s.id), enabled:false,
+      job_config:{ccr:{environment_id:wiz.env, session_context:{model:ROUTINE_MODEL, allowed_tools:ROUTINE_TOOLS},
+        events:[{data:{uuid:uuid(), session_id:"", type:"user", parent_tool_use_id:null, message:{role:"user", content:prompt}}}]}}};
+    let t = m.tried ? await findMade(bin, m.key, m.tried).catch(() => null) : null;
+    if (!t){
+      m.tried = Date.now(); saveWiz();
+      const res = await remoteTrigger(bin, {action:"create", body});
+      t = res && (res.trigger || res);
+    }
+    if (!t || !/^trig_[A-Za-z0-9]+$/.test(t.id || "")) throw new Error("no routine came back");
+    m.trig = t.id; m.conns = (t.mcp_connections || []).map(c => c && c.name); m.on = !!t.enabled; m.tried = null; saveWiz();
+  }
+  const missing = needsOf(s.id).filter(n => !(m.conns || []).some(c => normName(c) === normName(n)));
+  if (missing.length){
+    m.missing = missing; saveWiz();
+    rowSet(s.id, "err", `Made, but switched off: it needs ${missing.join(" and ")}. Connect ${missing.length > 1 ? "them" : "it"} at claude.ai → Settings → Connectors, then press Try again.`);
+    return false;
+  }
+  if (!m.on){
+    rowSet(s.id, "busy", "Switching it on…");
+    const res = await remoteTrigger(bin, {action:"update", trigger_id:m.trig, body:{enabled:true}});
+    if (!((res && (res.trigger || res)) || {}).enabled) throw new Error("it didn't switch on");
+    m.on = true; saveWiz();
+  }
+  if (!m.cfg){
+    rowSet(s.id, "busy", "Adding it to your feed…");
+    await writeConfig(configFor(s, m));
+    m.cfg = true; saveWiz();
+  }
+  rowSet(s.id, "ok", "Runs " + describeSchedule(cleanConfig(configFor(s, m))));
+  return true;
+}
+async function createAll(){
+  if (creating) return;
+  creating = true; wizErr = ""; renderWizard(true);
+  let all = true;
+  try {
+    const bin = (cc && cc.bin) || await findClaude();
+    rowSet("folder", "busy", "Finding or creating it…");
+    await ensureFolder();
+    rowSet("folder", "ok", `"${FOLDER_NAME}" in your Google Drive`);
+    if (wiz.picks.includes("job-shortlist") && wiz.f.cvMode !== "none"){
+      rowSet("cv", "busy", wiz.f.cvMode === "file" ? "Saving it to that folder…" : "Looking for it…");
+      try { wiz.f.cvMode === "file" ? await saveCv() : await checkDriveCv(); rowSet("cv", "ok", wiz.f.cvMode === "file" ? `Saved as "${cvTitle()}" in that folder` : `Found "${cvTitle()}"`); }
+      catch (e){ rowSet("cv", "err", "Not saved: " + String(e && e.message || writeErrorText(e, "save it")).slice(0, 200)); all = false; }
+    }
+    if (wiz.picks.includes("job-shortlist") && appAnswerList().length){
+      rowSet("app", "busy", "Saving them to that folder…");
+      try { const n = await saveAppAnswers(); rowSet("app", "ok", `${n} saved in that folder. Every routine reads them before it starts.`); }
+      catch (e){ rowSet("app", "err", "Not saved: " + String(e && e.message || writeErrorText(e, "save them")).slice(0, 200)); all = false; }
+    }
+    if (!all){ creating = false; renderWizard(true); return; }
+    if (!wiz.env){
+      rowSet("env", "busy", "Finding where your routines run…");
+      wiz.env = envGuess || envFrom(((await remoteTrigger(bin, {action:"list"})) || {}).data) || await defaultEnv(bin);
+      saveWiz(); wizRows.delete("env");
+    }
+    for (const s of picked()){
+      try { if (!(await makeRoutine(bin, s))) all = false; }
+      catch (e){
+        all = false;
+        const raw = String(e && e.message || "") || writeErrorText(e, "save it");
+        rowSet(s.id, "err", noAccess(e) ? "Not created: full access is off. Turn it on from " + WHERE_PERMS() + "." : "Not created: " + raw.slice(0, 200));
+      }
+    }
+  } catch (e){
+    all = false;
+    const raw = e && e.code ? writeErrorText(e, "create the folder") : String(e && e.message || e);
+    wizErr = noAccess(e) ? "Full access is off. Turn it on from " + WHERE_PERMS() + ", then try again." : raw.slice(0, 220);
+    for (const [id, r] of wizRows) if (r.st === "busy") wizRows.set(id, {st:"err", text:"Stopped."});
+  }
+  creating = false;
+  if (all){ wiz.created = true; saveWiz(); if (wiz.f.name) lsSet("name", clean(wiz.f.name).slice(0, 30)); }
+  renderWizard(true); render(); refresh();
+}
+
+// Application answers: a template of what application forms ask (made from a full real profile, with none of its answers).
+// Filled once in the form and saved as saved answers (see answers above), which every routine reads before it starts.
+const APP_GROUPS = [
+  {id:"contact", name:"Contact", qs:[["legal","Full legal name (as on your ID)","Sam Lee"],["pname","Preferred first name","Sam"],["email","Email for applications","sam@example.com"],["phone","Phone","+1 555 0100"],
+    ["city","Current city and country","Lisbon, Portugal"],["address","Mailing address","Street, city, postcode"],["linkedin","LinkedIn","linkedin.com/in/…"],["site","Website or portfolio","https://…"]]},
+  {id:"auth", name:"Work authorization", qs:[["authc","Where you're allowed to work","EU (citizen)"],["spons","Do you need visa sponsorship, now or later? Where?","Yes for the US, no in the EU"],
+    ["status","Your visa or immigration status, in your own words","Student visa, can work part-time"],["citz","Citizenship(s)","Portuguese"]]},
+  {id:"avail", name:"Availability and pay", qs:[["start","When could you start, and for how long?","June 2027, 12 weeks"],["ft","Free to work full-time after you graduate? From when?","Yes, from July 2028"],
+    ["reloc","Willing to relocate?","Yes, anywhere in Europe"],["arr","On-site, hybrid or remote?","On-site or hybrid"],["pay","Salary expectation","Market rate"],["notice","Notice period or other commitments","None"]]},
+  {id:"edu", name:"Education", qs:[["school","School, degree and major","BSc Mechanical Engineering, Example University"],["grad","Graduation date (month and year)","May 2028"],
+    ["standing","Year of study","Third year"],["gpa","GPA or grade average","3.7 / 4.0"],["hs","High school and graduation year (some forms ask)","Example High School, 2024"]]},
+  {id:"exp", name:"Experience", qs:[["recent","Most recent employer and job title","Example Co, intern"],["offers","Any job offers or deadlines right now?","None"],
+    ["rel","Friends or relatives at companies you apply to?","None"],["langs","Languages you speak, and how well","English (fluent), French (basic)"]]},
+  {id:"common", name:"Common questions", qs:[["heard","How did you hear about the role?","Company website"],["eeo","Gender, ethnicity, veteran and disability questions","Prefer not to say"],
+    ["consent","Privacy notices, marketing emails, text messages","Agree to privacy notices; no marketing; no texts"],["stress","What cover letters and \"Why us?\" answers should stress","Hands-on projects, fast learner"],
+    ["hobby","Hobbies or interests","Climbing, chess"],["ai","How you use AI tools day to day","Research and code review"]]}
+];
+const SWE_QS = [["code","Programming languages, best first, each rated 1 to 10","Python 8, C++ 7"],["github","GitHub","github.com/…"],["sys","Systems, low-level or multithreaded code you've written","OS course project in C"],
+  ["comp","Competitions, hackathons or olympiads","None"],["ta","Teaching or TA experience","None"]];
+const GENERIC_FIELD_QS = [["tools","Tools or software you know well","Excel, MATLAB"],["certs","Licenses or certifications","None"],["samples","Portfolio or work samples link","https://…"],
+  ["clear","Security clearance, or eligible for one?","No"],["proj","Your most relevant project, in one line","Built a small drone for a class"]];
+const SWE_RE = /\b(software|swe|sde|developer|programmer|programming|coding|computer science|cs|backend|back-end|frontend|front-end|full[- ]?stack|web|mobile|ios|android|machine learning|ml|ai|data scien\w*|data engineer\w*|devops|sre|site reliability|cloud|security engineer\w*|embedded software|firmware|quant dev\w*)\b/i;
+const isSwe = roles => SWE_RE.test(roles);
+let tailoring = null;            // null, "busy", or a note about the last lookup
+const openGrp = new Set();       // groups of the form that are open
+const fieldQs = () => { const roles = clean(wiz.f.roles); return !roles || isSwe(roles) ? SWE_QS : wiz.f.appFor === roles ? (wiz.f.appQs || []) : []; };
+const allAppQs = () => APP_GROUPS.flatMap(g => g.qs).concat(fieldQs());
+const appAnswerList = () => allAppQs().filter(([k]) => clean((wiz.f.app || {})[k])).map(([k, q]) => ({q, a:clean(wiz.f.app[k]).slice(0, 600)}));
+const tailorPrompt = roles => `Do a quick web search on what job application forms and recruiters for "${roles.replace(/"/g, "'")}" roles ask candidates. List 5 to 8 questions specific to this field that a candidate could answer once in advance (skills, tools, licenses or certifications, clearances, portfolio or work samples, field-specific experience). Leave out contact details, work authorization, availability, pay, education, demographics and "why us". Reply with only this JSON and nothing else: {"questions":[{"q":"<short question>","hint":"<an example answer, under 8 words>"}]}`;
+async function tailorQuestions(force){ // not a software/CS job: a quick web search through this computer's Claude Code finds what those applications ask
+  const roles = clean(wiz.f.roles);
+  if (!roles || isSwe(roles) || tailoring === "busy") return;
+  if (!force && wiz.f.appFor === roles && (wiz.f.appQs || []).length) return;
+  tailoring = "busy"; renderWizard(true);
+  let qs, note = null;
+  try {
+    if (!canChat()) throw new Error("needs the installed app");
+    const bin = (cc && cc.bin) || await findClaude();
+    const r = await runClaude(bin, ["-p", "--model", "sonnet", "--output-format", "json", "--max-turns", "8", "--strict-mcp-config",
+      "--allowedTools", "WebSearch", "--disallowedTools", "Bash,Read,Write,Edit,WebFetch,RemoteTrigger,Skill", "--", tailorPrompt(roles)]);
+    let txt = ""; try { txt = String(JSON.parse(String(r.out).trim()).result || ""); } catch {}
+    const j = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1));
+    qs = (Array.isArray(j.questions) ? j.questions : []).filter(x => x && clean(x.q)).slice(0, 8).map((x, i) => ["t" + i, clean(x.q).slice(0, 140), clean(x.hint).slice(0, 70)]);
+    if (!qs.length) throw new Error("no questions came back");
+  } catch { qs = GENERIC_FIELD_QS; note = "Couldn't look them up just now, so these are general ones. Look them up again any time."; }
+  const app = wiz.f.app || (wiz.f.app = {});
+  for (const k of Object.keys(app)) if (/^t\d+$/.test(k)) delete app[k]; // answers to the last lookup's questions
+  wiz.f.appQs = qs; wiz.f.appFor = roles; tailoring = note; saveWiz(); renderWizard(true);
+}
+let liFile = null;   // the LinkedIn profile PDF picked on this computer (kept in memory only)
+let autofill = null; // null | "busy" | {n, left} | {err}
+const unreadable = f => !!f && /\.docx?$/i.test(f.name || "");
+const fillPrompt2 = (names, qs) => `Fill in a job application profile for one person from their ${names.map(n => n.what).join(" and ")}, which ${names.length > 1 ? "are the files" : "is the file"} ${names.map(n => n.file).join(" and ")} in the current folder. Read each with the Read tool; skip a file you cannot read. Use only what the files say: never guess, and leave out any question they do not answer. Keep each answer short (under 200 characters). Reply with only this JSON and nothing else: {"answers":{"<key>":"<answer>"}}. The questions, one per line as key: question\n` + qs.map(([k, q]) => `${k}: ${q}`).join("\n");
+async function fillFromFiles(){ // Claude Code on this computer reads the CV and LinkedIn PDF and fills in every answer it can; the person types the rest
+  if (autofill === "busy") return;
+  const f = wiz.f, app = f.app || (f.app = {}), qs = allAppQs().filter(([k]) => !clean(app[k]));
+  autofill = "busy"; renderWizard(true);
+  let dir = null;
+  try {
+    if (!canChat()) throw new Error("This works only in the installed Worklaude app.");
+    if (!qs.length) throw new Error("Everything is filled in already.");
+    const win = (await desk.os.platform()) === "win32", sep = win ? "\\" : "/";
+    dir = (await desk.os.tmpdir()).replace(/[\\/]+$/, "") + sep + "worklaude-fill-" + Date.now();
+    await desk.fs.mkdir(dir, {recursive:true});
+    const names = [], ext = (file, d) => (/\.(pdf|txt|md)$/i.exec(file && file.name || "") || [, d])[1].toLowerCase();
+    if (f.cvMode === "file" && cvFile && !unreadable(cvFile)){
+      const n = "cv." + ext(cvFile, "pdf"); await desk.fs.writeFile(dir + sep + n, new Uint8Array(await cvFile.arrayBuffer())); names.push({what:"CV", file:n});
+    } else if (f.cvMode === "drive" && clean(f.cvName)){
+      const t = clean(f.cvName), r = await mcp.callTool(DRIVE, "search_files", {query:`title = '${t.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}' and trashed = false`, excludeContentSnippets:true, pageSize:1}, {cache:false});
+      const hit = ((r.payload && r.payload.files) || [])[0];
+      if (!hit) throw new Error(`There's no file named "${t}" in your Google Drive. Check the CV name above.`);
+      const c = await mcp.callTool(DRIVE, "read_file_content", {fileId:hit.id}, {cache:false}), pl = c.payload;
+      const text = String(pl && typeof pl === "object" ? (pl.fileContent || pl.content || "") : pl || "");
+      if (text.trim()){ await desk.fs.writeFile(dir + sep + "cv.txt", text.slice(0, 60000), "utf8"); names.push({what:"CV", file:"cv.txt"}); }
+    }
+    if (liFile){ const n = "linkedin." + ext(liFile, "pdf"); await desk.fs.writeFile(dir + sep + n, new Uint8Array(await liFile.arrayBuffer())); names.push({what:"LinkedIn profile", file:n}); }
+    if (!names.length) throw new Error(f.cvMode === "file" && unreadable(cvFile) ? "Word files can't be read here. Pick your CV as a PDF, or add your LinkedIn PDF." : "Pick your CV above, your LinkedIn PDF, or both.");
+    const bin = (cc && cc.bin) || await findClaude();
+    const r = await runClaude(bin, ["-p", "--model", "sonnet", "--output-format", "json", "--max-turns", "6", "--strict-mcp-config", "--allowedTools", "Read(./**)",
+      "--disallowedTools", "Bash,Write,Edit,WebFetch,WebSearch,RemoteTrigger,Skill,Glob,Grep", "--", fillPrompt2(names, qs)], {cwd:dir});
+    let txt = ""; try { txt = String(JSON.parse(String(r.out).trim()).result || ""); } catch {}
+    let got; try { got = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)).answers; } catch {}
+    if (!got || typeof got !== "object") throw new Error("Claude couldn't read them just now. Try again.");
+    const keys = new Set(qs.map(([k]) => k)); let n = 0;
+    for (const [k, v] of Object.entries(got)) if (keys.has(k) && clean(v) && !clean(app[k])){ app[k] = clean(v).slice(0, 600); n++; }
+    autofill = {n, left: allAppQs().filter(([k]) => !clean(app[k])).length};
+    for (const g of APP_GROUPS.concat({id:"field", qs:fieldQs()})) if (g.qs.some(([k]) => !clean(app[k]))) openGrp.add(g.id); // open where something's left
+  } catch (e){ autofill = {err: String(e && e.message || e).slice(0, 200)}; }
+  if (dir) desk.fs.rm(dir, {recursive:true, force:true}).catch(() => {}); // the copies made for Claude to read
+  saveWiz(); renderWizard(true);
+}
+function autofillHtml(){
+  const f = wiz.f;
+  const cvLine = f.cvMode === "drive" ? "✓ Your CV in Google Drive (named above)" : f.cvMode === "file" && cvFile ? (unreadable(cvFile) ? "Your CV is a Word file: pick it as a PDF above to use it here" : "✓ Your CV (picked above)") : "Your CV: pick it above";
+  const st = autofill === "busy" ? `<p class="sm">Reading them… about 20 seconds.</p>`
+    : autofill && autofill.err ? `<p class="err-msg">${esc(autofill.err)}</p>`
+    : autofill ? `<p class="sm">✓ Filled in ${autofill.n}. ${autofill.left ? `${autofill.left} left for you: the open groups below.` : "Nothing left to fill in."} Check them; you can change any.</p>` : "";
+  return `<div class="autofill"><b>Fill in from your CV and LinkedIn</b>
+    <p class="hint">Claude reads both and fills in everything it finds. You only type what's left.</p>
+    <p class="sm">${esc(cvLine)}</p>
+    <div class="filepick"><label class="btn">${liFile ? "Choose another" : "Choose LinkedIn PDF"}<input type="file" id="w-liFile" accept=".pdf,application/pdf" hidden></label>${liFile ? `<span>✓ ${esc(liFile.name)}</span>` : ""}</div>
+    <p class="hint">On your LinkedIn profile press More (or Resources), then Save to PDF.</p>
+    <div class="links"><button type="button" class="btn primary" data-wiz="autofill" ${autofill === "busy" ? "disabled" : ""}>${autofill === "busy" ? "Filling in…" : "Fill in for me"}</button></div>${st}</div>`;
+}
+function appFieldset(){
+  const roles = clean(wiz.f.roles), app = wiz.f.app || {};
+  const grp = (id, name, qs, extra) => `<details class="grp" data-grp="${id}" ${openGrp.has(id) ? "open" : ""}><summary><b>${esc(name)}</b><span class="cnt">${qs.filter(([k]) => clean(app[k])).length} of ${qs.length}</span></summary>
+    <div class="grpbody">${extra || ""}${qs.map(([k, q, ph]) => `<label class="field">${esc(q)}<input type="text" id="w-a-${k}" data-app="${k}" value="${esc(app[k] || "")}" placeholder="${esc(ph || "")}" autocomplete="off"></label>`).join("")}</div></details>`;
+  let special;
+  if (!roles || isSwe(roles)) special = grp("field", "Software and CS", SWE_QS);
+  else if (tailoring === "busy") special = wrow("busy", `Looking up what ${esc(roles)} applications ask…`, "About 20 seconds. Keep filling in the rest.");
+  else if (wiz.f.appFor === roles && (wiz.f.appQs || []).length) special = grp("field", `For ${roles} jobs`, wiz.f.appQs,
+    `<p class="hint">${tailoring ? esc(tailoring) + " " : ""}<button type="button" class="textbtn" data-wiz="tailor">Look them up again</button></p>`);
+  else special = wrow("todo", `Questions for ${esc(roles)} jobs`, tailoring ? esc(tailoring) : "Not looked up yet.", `<div class="links"><button type="button" class="btn" data-wiz="tailor">Look them up</button></div>`);
+  return `<fieldset class="fs ${autofill && autofill.n ? "afterfill" : ""}"><legend>Your application answers</legend>
+    <p class="hint">Fill these in once. Every cover letter and application uses them, so Claude never has to ask. All optional; tap a group to open it.</p>
+    ${autofillHtml()}
+    ${APP_GROUPS.map(g => grp(g.id, g.name, g.qs)).join("")}${special}</fieldset>`;
+}
+async function loadAnswersNow(){ // before writing the answers file: start from what's saved there, so nothing saved earlier is lost
+  const res = await mcp.callTool(DRIVE, "search_files", {query:`parentId = '${folderId}' and title contains 'answers__' and trashed = false`, excludeContentSnippets:true, pageSize:10}, {cache:false});
+  const fs = ((res.payload && res.payload.files) || []).filter(f => String(f.title || "").startsWith("answers__")).sort((a,b) => Date.parse(b.createdTime) - Date.parse(a.createdTime));
+  answerFiles = fs;
+  if (!fs[0] || fs[0].id === answersFileId) return;
+  const r = await mcp.callTool(DRIVE, "read_file_content", {fileId:fs[0].id}, {cache:false});
+  const pl = r.payload, got = parseJsonText(pl && typeof pl === "object" ? pl.fileContent : pl);
+  const old = got && Array.isArray(got.answers) ? got.answers.filter(x => x && x.q && x.a) : [], mine = new Set(answers.map(x => normQ(x.q)));
+  answers = answers.concat(old.filter(x => !mine.has(normQ(x.q))).map(x => ({q:String(x.q).slice(0, 200), a:String(x.a).slice(0, 600), at:String(x.at || "")})));
+  answersFileId = fs[0].id;
+}
+async function saveAppAnswers(){
+  const list = appAnswerList(), sig = JSON.stringify(list);
+  if (!list.length || wiz.appSaved === sig) return list.length;
+  await loadAnswersNow();
+  const now = new Date().toISOString();
+  for (const x of list){ const n = normQ(x.q); answers = answers.filter(y => normQ(y.q) !== n).concat({...x, at:now}); }
+  await saveAnswers();
+  wiz.appSaved = sig; saveWiz();
+  return list.length;
+}
+
+// The one form: check it before moving on
+function formProblem(){
+  const f = wiz.f, has = id => wiz.picks.includes(id);
+  if (has("job-shortlist")){
+    if (!clean(f.roles)) return ["roles", "Which roles should the job shortlist look for?"];
+    if (!clean(f.locations)) return ["locations", "Where should the jobs be? Cities, countries or remote."];
+    if (f.cvMode === "drive" && !clean(f.cvName)) return ["cvName", "Type the exact name of your CV in Google Drive, or pick another option."];
+    if (f.cvMode === "file" && !cvFile && !(wiz.cv && wiz.cv.title === cvTitle())) return ["cvFile", "Choose your CV file, or pick another option."];
+  }
+  if (has("inbox-watch") && !clean(f.matters)) return ["matters", "Which emails matter most to you?"];
+  if (has("morning-brief")){
+    if (!briefParts().length) return ["bCal", "Pick at least one thing for the morning brief."];
+    if (f.bNews && !clean(f.topics)) return ["topics", "Which news topics?"];
+    if (f.bWeather && !clean(f.city)) return ["city", "Which city's weather?"];
+  }
+  if (has("weekly-review")){
+    if (!reviewParts().length) return ["rRoutines", "Pick at least one thing for the weekly review."];
+    if (f.rGoal && !clean(f.goal)) return ["goal", "What's the goal?"];
+  }
+  if (!validTz(wiz.tz)) return ["tz", "Enter a time zone like America/New_York or Europe/Berlin."];
+  for (const s of picked()){
+    const {days, times} = schedOf(s.id);
+    if (!days.length) return ["days-" + s.id, `Pick at least one day for ${s.name}.`];
+    if (!times.length) return ["times-" + s.id, `Enter times like 08:00 or 09:00, 18:00 for ${s.name}.`];
+    if (new Set(times.map(t => t[1])).size > 1) return ["times-" + s.id, `${s.name}: use the same minutes for every time (like 09:00, 18:00).`];
+  }
+  return null;
+}
+
+// --- drawing the screens -----------------------------------------------------------------------------------------
+const CHECK_ICON = S_ICON.done, DOT_ICON = S_ICON.todo, BUSY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"/></svg>';
+const WARN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>';
+function wrow(st, title, text, extra){
+  const icon = st === "ok" ? CHECK_ICON : st === "busy" ? BUSY_ICON : st === "err" ? WARN_ICON : DOT_ICON;
+  return `<div class="wrow ${st}"><span class="sico" aria-hidden="true">${icon}</span><div class="txt"><b>${title}</b>${text ? `<p>${text}</p>` : ""}${extra || ""}</div></div>`;
+}
+function cmdHtml(cmd){ return `<div class="cmd"><code>${esc(cmd)}</code><button type="button" class="btn" data-wiz="copy" data-cmd="${esc(cmd)}">Copy</button></div>`; }
+const field = (id, label, ph, hint) => `<label class="field">${label}<input type="text" id="w-${id}" data-f="${id}" value="${esc(wiz.f[id] || "")}" placeholder="${esc(ph || "")}" autocomplete="off"></label>${hint ? `<p class="hint">${hint}</p>` : ""}`;
+const chk = (id, label, type, name, val) => type === "radio"
+  ? `<label class="chk"><input type="radio" name="${name}" id="w-${id}-${val}" data-f="${id}" value="${val}" ${wiz.f[id] === val ? "checked" : ""}>${label}</label>`
+  : `<label class="chk"><input type="checkbox" id="w-${id}" data-f="${id}" ${wiz.f[id] ? "checked" : ""}>${label}</label>`;
+const legend = s => `<legend><span class="ico" style="background:var(--${TINTS[STARTERS.indexOf(s) % TINTS.length]}-bg);color:var(--${TINTS[STARTERS.indexOf(s) % TINTS.length]})">${ICONS[s.icon]}</span>${esc(s.name)}</legend>`;
+const termName = () => isWin() ? "PowerShell" : "Terminal";
+
+const SCREENS = [
+  function install(){
+    const st = installState;
+    if (st === "app") return {title:"Install the app", body:`<p class="wok">✓ You're in the app.</p>`, main:["Next", "next"]};
+    if (st === "installed"){
+      if (desk && desk.install && desk.install.open) return {title:"Install the app", body:`<p>It's installed on this computer. Open it and keep going there.</p>`, main:["Open the app", "openapp"]};
+      return {title:"Install the app", body:`<p>It's installed on this computer. Open Worklaude from ${isWin() ? "the Start menu" : "the Dock or Launchpad"} and keep going there.</p>`, main:["Check again", "recheckinstall"]};
+    }
+    if (st === "available") return {title:"Install the app", sub:"One click. It gets its own window and icon.",
+      body:`<p>The app can set up your routines for you and shows what they did each day. After installing, ${isWin() ? "right-click its icon in the taskbar and choose Pin to taskbar" : "right-click its icon in the Dock and choose Options → Keep in Dock"} so it's always there.</p>`, main:["Install as app", "install"]};
+    return {title:"Install the app", body:`<p>Open this page in the Claude desktop app (Mac or Windows). The install button shows up there.</p>`, main:["Check again", "recheckinstall"]};
+  },
+  function claudeCode(){
+    const title = "Claude Code", sub = "The app uses Claude Code on this computer to create your routines with your Claude account.";
+    if (!cc) return {title, sub, body:`<p>Press Check. If the app asks for full access, choose Allow: it lets the app run Claude Code and change files on this computer.</p>`, main:["Check", "cc"]};
+    if (cc.busy) return {title, sub, body:wrow("busy", "Checking…", ""), main:["Checking…", "cc", true]};
+    if (cc.ok) return {title, body:wrow("ok", "Claude Code is ready", "Installed and signed in to your Claude account."), main:["Next", "next"]};
+    if (cc.err === "app") return {title, sub, body:`<p>This check runs in the installed app. Go back to step 1.</p>`, main:["Check again", "cc"]};
+    if (cc.err === "access") return {title, sub, body:wrow("err", "Full access is off", `Turn it on from ${WHERE_PERMS()}. Then press Check again.`,
+      `<div class="links"><button type="button" class="btn" data-wiz="perms">Open Permissions</button></div>`), main:["Check again", "cc"]};
+    if (cc.err === "missing"){
+      const cmd = isWin() ? "irm https://claude.ai/install.ps1 | iex" : "curl -fsSL https://claude.ai/install.sh | bash";
+      return {title, sub, body:`${wrow("err", "Claude Code isn't installed", `Open ${termName()}, paste this, and press Enter. When it finishes, press Check again.`)}
+        ${cmdHtml(cmd)}<div class="links"><button type="button" class="btn" data-wiz="term">Open ${termName()}</button></div>`, main:["Check again", "cc"]};
+    }
+    if (cc.err === "signin"){
+      const cmd = isWin() ? `& "${cc.bin}" auth login --claudeai` : `"${cc.bin}" auth login --claudeai`;
+      return {title, sub, body:`${wrow("err", cc.api ? "Claude Code is signed in with an API key" : "Claude Code isn't signed in", `Open ${termName()}, paste this, press Enter, and sign in with your Claude account in the browser. Then press Check again.`)}
+        ${cmdHtml(cmd)}<div class="links"><button type="button" class="btn" data-wiz="term">Open ${termName()}</button></div>`, main:["Check again", "cc"]};
+    }
+    return {title, sub, body:wrow("err", "Couldn't reach your routines", esc(cc.msg || "Unknown error.")), main:["Check again", "cc"]};
+  },
+  function pick(){
+    return {title:"Pick your routines", sub:"They run in the cloud on a schedule, so your computer can be off. You can add more later.",
+      body:`${STARTERS.map(s => `<label class="pick ${wiz.picks.includes(s.id) ? "on" : ""}"><input type="checkbox" data-pick="${s.id}" id="w-pick-${s.id}" ${wiz.picks.includes(s.id) ? "checked" : ""}>
+        <span class="txt"><b>${esc(s.name)}</b><p>${esc(s.desc)}</p></span></label>`).join("")}
+        <p class="sm">Already have routines of your own? <button type="button" class="textbtn" data-wiz="hand">Add them by hand instead</button></p>`,
+      main:["Next", "next", !wiz.picks.length]};
+  },
+  function about(){
+    const f = wiz.f, has = id => wiz.picks.includes(id), sec = [];
+    if (has("job-shortlist")) sec.push(`<fieldset class="fs">${legend(starterOf("job-shortlist"))}
+      ${field("roles", "What job are you applying for?", "software engineering internship", "Software and CS jobs get a ready set of application questions below. For any other job, the app looks up what those applications ask and adds those questions.")}
+      ${field("locations", "Where? Cities, countries, or remote", "Berlin or remote")}
+      ${field("avoid", "Anything to avoid? (optional)", "unpaid roles, big consultancies")}
+      <div class="field">Your CV<div class="chks">${chk("cvMode", "In Google Drive", "radio", "cv", "drive")}${chk("cvMode", "On this computer", "radio", "cv", "file")}${chk("cvMode", "None", "radio", "cv", "none")}</div></div>
+      ${f.cvMode === "drive" ? field("cvName", "Its exact file name in Google Drive", "CV 2026") : ""}
+      ${f.cvMode === "file" ? `<div class="field">PDF, Word or text file<div class="filepick"><label class="btn">${cvFile || wiz.cv ? "Choose another" : "Choose file"}<input type="file" id="w-cvFile" accept=".pdf,.docx,.txt,.md,application/pdf" hidden></label>
+        <span>${cvFile ? "✓ " + esc(cvFile.name) : wiz.cv ? "✓ Saved earlier as " + esc(wiz.cv.title) : "No file chosen"}</span></div></div><p class="hint">It's saved to your Google Drive (in the feed folder) so the routine can read it.</p>` : ""}
+    </fieldset>`, appFieldset());
+    sec.push(`<fieldset class="fs"><legend>You</legend>${field("name", "Your first name (optional)", "Sam", "Shown on your feed." + (has("job-shortlist") ? " Your CV is saved under it if you pick a file above." : ""))}</fieldset>`);
+    if (has("inbox-watch")) sec.push(`<fieldset class="fs">${legend(starterOf("inbox-watch"))}
+      ${field("matters", "Which emails matter most?", "replies from companies I applied to")}
+      ${field("ignore", "Anything to ignore? (optional)", "newsletters and promotions")}</fieldset>`);
+    if (has("morning-brief")) sec.push(`<fieldset class="fs">${legend(starterOf("morning-brief"))}
+      <div class="field">What should it cover?<div class="chks">${chk("bCal", "Today's calendar")}${chk("bNews", "News")}${chk("bWeather", "Weather")}</div></div>
+      ${f.bNews ? field("topics", "News topics", "robotics, climate") : ""}
+      ${f.bWeather ? field("city", "Weather for which city?", "Lisbon") : ""}</fieldset>`);
+    if (has("weekly-review")) sec.push(`<fieldset class="fs">${legend(starterOf("weekly-review"))}
+      <div class="field">What should it look at?<div class="chks">${chk("rRoutines", "What my routines found")}${chk("rCal", "My calendar")}${chk("rGoal", "A goal")}</div></div>
+      ${f.rGoal ? field("goal", "Your goal", "land a summer internship") : ""}</fieldset>`);
+    sec.push(`<fieldset class="fs"><legend>When they run</legend>
+      ${picked().map(s => { const sc = wiz.sched[s.id]; return `<div class="sched"><b>${esc(s.name)}</b>
+        <div class="days" id="w-days-${s.id}">${DAYS.map((d, i) => `<label><input type="checkbox" data-day="${s.id}" value="${i}" ${sc.days.includes(i) ? "checked" : ""}>${d}</label>`).join("")}</div>
+        <label class="tline">at <input type="text" id="w-times-${s.id}" data-times="${s.id}" value="${esc(sc.times)}" aria-label="${esc(s.name)} times"> (24-hour)</label></div>`; }).join("")}
+      <label class="field">Time zone (found on this computer)<input type="text" id="w-tz" data-tz="1" value="${esc(wiz.tz)}"></label></fieldset>`);
+    return {title:"About you", sub:"The only form. Fill it once; your routines are written from it.", body:sec.join("") + (wizErr ? `<p class="werr" role="alert">${esc(wizErr)}</p>` : ""), main:["Next", "about"]};
+  },
+  function connect(){
+    const rows = [];
+    if (driveOk()) rows.push(wrow("ok", "Google Drive", "Connected. Your routines leave their results there."));
+    else if (folderState === "loading" && !problem) rows.push(wrow("busy", "Google Drive", "Checking…"));
+    else rows.push(wrow("err", "Google Drive", "", `<div class="sbody">${driveHelp()}</div>`));
+    for (const n of extraNeeds()){
+      const st = conn[n], why = n === "Gmail" ? "Inbox watch reads it." : "Your calendar parts read it.";
+      if (!st) rows.push(wrow("todo", n, why + " Press Check to make sure it's connected."));
+      else if (st === "busy") rows.push(wrow("busy", n, "Checking…"));
+      else if (st === "ok") rows.push(wrow("ok", n, "Connected."));
+      else if (st === "server_not_connected" || st === "server_not_found") rows.push(wrow("err", n, `Not connected. Add it at <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">claude.ai → Settings → Connectors</a>, then press Check again.`,
+        `<div class="links"><button type="button" class="textbtn" data-wiz="skipconn" data-key="${esc(n)}">It is connected, continue</button></div>`));
+      else if (st === "needs_reauth") rows.push(wrow("err", n, `The connection expired. Reconnect it at <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">claude.ai → Settings → Connectors</a>, then press Check again.`));
+      else if (st === "selection_required") rows.push(wrow("err", n, "You have more than one connected. Choose one in the prompt Claude shows, then press Check again."));
+      else if (CONN_BLOCKING.includes(st)) rows.push(wrow("err", n, "This page needs your OK to check it. Press Check again and choose Allow."));
+      else if (st === "skipped") rows.push(wrow("ok", n, "You said it's connected. It's checked again when the routine is made."));
+      else rows.push(wrow("ok", n, "Can't be checked from here. It's checked again when the routine is made."));
+    }
+    const ready = driveOk() && extraNeeds().every(connOk), checking = extraNeeds().some(n => conn[n] === "busy");
+    return {title:"Connect your accounts", sub:"Your routines use these through your Claude connectors.",
+      body:`<div class="wrows">${rows.join("")}</div>`, main: ready ? ["Next", "next"] : extraNeeds().length ? [checking ? "Checking…" : extraNeeds().some(n => conn[n]) ? "Check again" : "Check", "conn", checking || !driveOk()] : ["Next", "next", true]};
+  },
+  function create(){
+    const rows = [], made = wiz.made, r = id => wizRows.get(id);
+    const show = (id, title, idle, extra) => { const x = r(id); rows.push(wrow(x ? x.st : "todo", title, x ? esc(x.text) : idle, extra)); };
+    show("folder", "Feed folder", `"${FOLDER_NAME}" in your Google Drive`);
+    const refile = wiz.f.cvMode === "file" && r("cv") && r("cv").st === "err"; // the app was closed since the file was picked: pick it here
+    if (wiz.picks.includes("job-shortlist") && wiz.f.cvMode !== "none") show("cv", "Your CV", wiz.f.cvMode === "file" ? "Saved to that folder" : `Uses "${esc(cvTitle())}"`,
+      refile ? `<div class="links filepick"><label class="btn">Choose file<input type="file" id="w-cvFile" accept=".pdf,.docx,.txt,.md,application/pdf" hidden></label>${cvFile ? `<span>✓ ${esc(cvFile.name)}</span>` : ""}</div>` : "");
+    if (wiz.picks.includes("job-shortlist") && appAnswerList().length) show("app", "Your application answers", `${appAnswerList().length} to save in that folder`);
+    if (r("env")) show("env", "Where your routines run", "");
+    for (const s of picked()){
+      const m = made[s.id] || {}, x = r(s.id);
+      if (!x && m.cfg) rows.push(wrow("ok", esc(s.name), "Runs " + esc(describeSchedule(cleanConfig({key:m.key || "x", tz:wiz.tz, ...schedOf(s.id)})))));
+      else show(s.id, esc(s.name), "Runs " + esc(describeSchedule(cleanConfig({key:"x", tz:wiz.tz, ...schedOf(s.id)}))));
+    }
+    const done = picked().every(s => made[s.id] && made[s.id].cfg), started = wizRows.size > 0 || Object.keys(made).length > 0;
+    return {title: done ? "Your routines are ready" : "Create your routines",
+      sub: done ? "Each one has the feed step built in, so it reports here." : "Makes the folder and each routine, with its instructions written from your answers.",
+      body:`<div class="wrows">${rows.join("")}</div>${wizErr ? `<p class="werr" role="alert">${esc(wizErr)}</p>` : ""}`,
+      main: done ? ["Next", "next"] : creating ? ["Creating…", "create", true] : [started ? "Try again" : "Create my routines", "create"], back: !creating};
+  },
+  function done(){
+    const now = Date.now(), list = picked().map(s => routines.find(r => r.key === (wiz.made[s.id] || {}).key)).filter(Boolean);
+    const nexts = list.map(r => slots(r, now, 8).find(t => t > now)).filter(Boolean).sort((a,b) => a-b);
+    const rows = list.map(r => {
+      const next = slots(r, now, 8).find(t => t > now), st = runNowState.get(r.key), started = Number(lsGet("runnow:" + r.key) || 0) > now - 3*36e5;
+      const btn = started ? `<span class="wok">Started ✓</span>` : `<button type="button" class="btn runbtn" data-act="runnow" data-key="${esc(r.key)}" ${st === "starting" ? "disabled" : ""}>${st === "starting" ? "Starting…" : "Run it now"}</button>`;
+      return `<div class="wrow ok"><span class="sico" aria-hidden="true">${CHECK_ICON}</span><div class="txt"><b>${esc(r.name)}</b><p>${next ? "Next run " + esc(fmtWhen(next)) : esc(describeSchedule(r))}${st && st !== "starting" ? " · " + esc(st) : ""}</p></div>${btn}</div>`;
+    }).join("");
+    const unused = (wiz.unused || []).length ? `<p class="sm">A switched-off copy made before a connector was ready is still in your routines list. Delete it at <a href="https://claude.ai/code/routines" target="_blank" rel="noopener">claude.ai/code/routines</a> (it's named "unused copy, delete me").</p>` : "";
+    return {title:"You're set up", sub: (nexts.length ? `Next run: ${esc(fmtWhen(nexts[0]))}. ` : "") + "Results show here after each run.",
+      body:`<div class="wrows">${rows}</div><p class="sm">Want to see one now? Run it now starts it right away; its card shows up here in a few minutes.</p>${unused}`, main:["Open my feed", "finish"], back:false};
+  }
+];
+function renderWizard(force){
+  const box = $("setup");
+  if (!wiz || box.hidden) return;
+  const a = document.activeElement;
+  if (!force && a && box.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; // don't redraw under someone's typing
+  const i = wiz.step, scr = SCREENS[i]();
+  const [label, act, off] = scr.main;
+  const html = `<ol class="wdots" aria-label="Setup steps">${STEP_NAMES.map((n, j) => `<li class="${j < i ? "done" : j === i ? "now" : ""}"><button type="button" data-wiz="go" data-key="${j}" ${j < i && !creating ? "" : "disabled"} aria-label="Step ${j + 1}, ${n}${j < i ? ", done" : j === i ? ", current" : ""}">${j < i ? "✓" : j + 1}</button></li>`).join("")}</ol>
+    <div class="whead"><p class="wstep">Step ${i + 1} of ${STEP_NAMES.length}</p><h2>${scr.title}</h2>${scr.sub ? `<p class="sub">${scr.sub}</p>` : ""}</div>
+    <div class="wbody">${scr.body}</div>
+    <div class="wzfoot">${i > 0 && scr.back !== false ? `<button type="button" class="textbtn" data-wiz="back">Back</button>` : ""}<span class="grow"></span>
+      <button type="button" class="btn primary" data-wiz="${act}" ${off ? "disabled" : ""}>${label}</button></div>`;
+  const focusId = a && box.contains(a) ? a.id : null;
+  if (setHtml(box, html) && focusId){ const el = document.getElementById(focusId); if (el){ el.focus(); if (el.setSelectionRange && el.type === "text") try { el.setSelectionRange(el.value.length, el.value.length); } catch {} } }
+}
+async function wizAct(act, b){
+  if (act === "next") return goStep(wiz.step + 1);
+  if (act === "back") return goStep(wiz.step - 1);
+  if (act === "go") return goStep(Number(b.dataset.key));
+  if (act === "install"){ // must be called straight from the click
+    if (!desk || !desk.install) return;
+    desk.install.request().then(r => { if (r === "installed"){ installState = "installed"; renderWizard(true); } }).catch(() => {});
+    return;
+  }
+  if (act === "openapp"){ if (desk && desk.install && desk.install.open) desk.install.open().catch(() => {}); return; }
+  if (act === "recheckinstall"){ location.reload(); return; }
+  if (act === "cc") return checkClaudeCode();
+  if (act === "perms"){ desk.permissions.manage().then(() => checkClaudeCode()).catch(() => {}); return; }
+  if (act === "term"){ // opens a terminal window so the command can be pasted; nothing is typed into it
+    const cmd = isWin() ? 'start "" powershell' : OS === "linux" ? "x-terminal-emulator || gnome-terminal" : "/usr/bin/open -a Terminal";
+    desk.childProcess.exec(cmd, {timeout:10000}).catch(() => {});
+    return;
+  }
+  if (act === "copy"){
+    const t = b.dataset.cmd;
+    try { await navigator.clipboard.writeText(t); b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy"; }, 2000); }
+    catch { const c = b.previousElementSibling; const r = document.createRange(); r.selectNodeContents(c); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = isWin() ? "Press Ctrl+C" : "Press Cmd+C"; }
+    return;
+  }
+  if (act === "hand"){ // their own routines: make the folder, then the Add a routine form (with the copy-and-paste block)
+    b.disabled = true; b.textContent = "Making your folder…";
+    try { await ensureFolder(); } catch (e){ b.disabled = false; b.textContent = "Add them by hand instead"; wizErr = writeErrorText(e, "create the folder"); renderWizard(true); return; }
+    wiz.done = true; saveWiz(); manageOpen = true; formState = {editing:null}; render(); $("manage").scrollIntoView({behavior:"smooth", block:"start"});
+    return;
+  }
+  if (act === "about"){
+    const p = formProblem();
+    if (p){ // the message goes right under the answer it's about
+      wizErr = ""; renderWizard(true);
+      const el = document.getElementById("w-" + p[0]) || document.getElementById("w-" + p[0] + "-drive");
+      const at = el && (el.closest(".sched") || el.closest(".field") || el);
+      if (!at){ wizErr = p[1]; renderWizard(true); return; }
+      at.insertAdjacentHTML("afterend", `<p class="werr" role="alert">${esc(p[1])}</p>`);
+      if (el.focus) el.focus(); at.scrollIntoView({block:"center", behavior:"smooth"});
+      return;
+    }
+    for (const n of extraNeeds()) if (conn[n] && conn[n] !== "ok") delete conn[n];
+    return goStep(wiz.step + 1);
+  }
+  if (act === "conn") return checkConnectors();
+  if (act === "tailor") return tailorQuestions(true);
+  if (act === "autofill") return fillFromFiles();
+  if (act === "skipconn"){ conn[b.dataset.key] = "skipped"; renderWizard(true); return; }
+  if (act === "create") return createAll();
+  if (act === "finish"){ wiz.done = true; saveWiz(); render(); window.scrollTo(0, 0); return; }
+}
+document.addEventListener("toggle", ev => { const d = ev.target; if (d && d.dataset && d.dataset.grp) d.open ? openGrp.add(d.dataset.grp) : openGrp.delete(d.dataset.grp); }, true);
+document.addEventListener("click", ev => {
+  const b = ev.target.closest && ev.target.closest("[data-wiz]");
+  if (!b || !wiz || b.disabled) return;
+  ev.preventDefault();
+  wizAct(b.dataset.wiz, b);
+});
+document.addEventListener("input", ev => {
+  const t = ev.target; if (!wiz || !t || !t.closest || !t.closest("#setup")) return;
+  if (t.dataset.f && t.type === "text"){ wiz.f[t.dataset.f] = t.value; }
+  else if (t.dataset.times){ wiz.sched[t.dataset.times].times = t.value; }
+  else if (t.dataset.tz){ wiz.tz = t.value.trim(); }
+  else if (t.dataset.app){
+    (wiz.f.app || (wiz.f.app = {}))[t.dataset.app] = t.value;
+    const g = t.closest("details"), c = g && g.querySelector(".cnt");
+    if (c){ const ins = [...g.querySelectorAll("input[data-app]")]; c.textContent = `${ins.filter(i => i.value.trim()).length} of ${ins.length}`; }
+  }
+  else return;
+  wizErr = ""; document.querySelectorAll("#setup .werr").forEach(e => e.remove());
+  saveWiz();
+});
+document.addEventListener("change", ev => {
+  const t = ev.target; if (!wiz || !t || !t.closest || !t.closest("#setup")) return;
+  if (t.dataset.f === "roles" && t.type === "text"){ tailorQuestions(); return; } // finished typing the job: look up its questions
+  if (t.dataset.pick){ const set = new Set(wiz.picks); t.checked ? set.add(t.dataset.pick) : set.delete(t.dataset.pick); wiz.picks = STARTERS.map(s => s.id).filter(id => set.has(id)); }
+  else if (t.dataset.day){ const sc = wiz.sched[t.dataset.day], d = Number(t.value); sc.days = t.checked ? [...new Set(sc.days.concat(d))] : sc.days.filter(x => x !== d); }
+  else if (t.id === "w-cvFile"){ cvFile = t.files && t.files[0] || null; wiz.cv = null; }
+  else if (t.id === "w-liFile"){ liFile = t.files && t.files[0] || null; autofill = null; }
+  else if (t.dataset.f && t.type === "checkbox"){ wiz.f[t.dataset.f] = t.checked; }
+  else if (t.dataset.f && t.type === "radio"){ wiz.f[t.dataset.f] = t.value; }
+  else return;
+  wizErr = ""; saveWiz(); document.querySelectorAll("#setup .werr").forEach(e => e.remove()); renderWizard(true);
+});
 
 function appLinkOf(web){
   if (typeof web !== "string" || !web.startsWith("https://claude.ai/")) return "";
@@ -1535,18 +2478,19 @@ function rowHtml(x){
 function jobRow(v, it, done, no, asked, w){
   const id = v.listId;
   const tag = done.has(it.n) ? ` <span class="applied">${it.status === "filled" && !numsIn("applied", id).has(it.n) ? "Filled · press Submit" : "Applied"}</span>`
-    : asked.has(it.n) ? ` <span class="asked">Applying</span>` : it.status === "skipped" ? ` <span class="asked" style="color:var(--faint)">Skipped</span>`
+    : asked.has(it.n) ? ` <span class="asked">${v.r.action === "cover_letters" ? "Drafting letter" : "Applying"}</span>` : it.status === "skipped" ? ` <span class="asked" style="color:var(--faint)">Skipped</span>`
     : w && !w.known.includes(it.key) ? ` <span class="newtag">New</span>` : "";
   const body = `<span class="txt"><span class="pt">${esc(it.company)}${tag}</span><span class="pm">${esc([it.role, it.location].filter(Boolean).join(" · "))}</span>${it.fit || it.note ? `<span class="pf" title="${esc([it.fit, it.note].filter(Boolean).join(" · "))}">${esc(it.fit || it.note)}</span>` : ""}</span>`;
   const mine = numsIn("applied", id).has(it.n);
   const mark = done.has(it.n) ? (mine ? `<button type="button" class="tickdone" data-act="unapply" data-key="${esc(id)}" data-n="${it.n}" data-sid="${v.sid || ""}" aria-label="Applied to ${esc(it.company)}. Tap to undo">✓</button>` : `<span class="tickdone" aria-hidden="true">✓</span>`) : "";
   const nope = done.has(it.n) || asked.has(it.n) ? "" : `<button type="button" class="nope${no.has(it.n) ? " on" : ""}" data-act="nope" data-key="${esc(id)}" data-n="${it.n}" aria-pressed="${no.has(it.n)}" aria-label="${no.has(it.n) ? "Undo thumbs down on" : "Thumbs down"} ${esc(it.company)}">${THUMB_DOWN}</button>`;
   let ask = "";
-  if (it.question && !done.has(it.n) && !no.has(it.n)){
-    const sent = numsIn("answered", id).has(it.n), busy = !!v.sid && sending.has(v.sid), dk = `ans:${id}:${it.n}`;
-    ask = `<div class="ask"><p class="q">Claude needs to know: ${esc(it.question)}</p>${sent ? `<p class="sm">Answer sent ✓</p>` : v.sid && canChat()
-      ? `<textarea data-draft="${esc(dk)}" maxlength="600" placeholder="Your answer" aria-label="Your answer for ${esc(it.company)}">${esc(drafts.get(dk) || "")}</textarea><button type="button" class="btn" data-act="answer" data-key="${esc(id)}" data-n="${it.n}" ${busy ? "disabled" : ""}>${busy ? "Sending…" : "Send answer"}</button>`
-      : `<p class="sm">Answer it in the run's chat.</p>`}</div>`;
+  if (it.question && !done.has(it.n) && !no.has(it.n)){ // the run needs one thing for this job; the answer is saved so it's never asked again
+    const sent = numsIn("answered", id).has(it.n), busy = !!v.sid && sending.has(v.sid), dk = `ans:${id}:${it.n}`, known = savedAnswer(it.question);
+    if (known && !drafts.has(dk)) drafts.set(dk, known.a);
+    ask = `<div class="ask"><p class="q">Claude needs: ${esc(it.question)}</p>${sent ? `<p class="sm">Sent ✓ Saved, so no routine asks for it again.</p>` : v.sid && canChat()
+      ? `<textarea data-draft="${esc(dk)}" maxlength="600" placeholder="Type it once; it's saved for next time" aria-label="${esc(it.question)} (for ${esc(it.company)})">${esc(drafts.get(dk) || "")}</textarea>${known ? `<p class="sm">Filled in from your saved answers.</p>` : ""}<button type="button" class="btn" data-act="answer" data-key="${esc(id)}" data-n="${it.n}" ${busy ? "disabled" : ""}>${busy ? "Sending…" : "Send"}</button>`
+      : `<p class="sm">Open the installed Worklaude app to answer it.</p>`}</div>`;
   }
   return `<div class="job${no.has(it.n) && !done.has(it.n) ? " noped" : ""}">${mark}
       ${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">${body}<em class="chev" aria-hidden="true">›</em></a>` : `<div>${body}</div>`}${nope}</div>${ask}`;
@@ -1560,23 +2504,27 @@ function jobsHtml(v){
     const arrived = v.items.filter(it => !w.known.includes(it.key)).length, left = Math.max(0, w.k - arrived);
     const old = Date.now() - w.t > 3*36e5;
     if (left && !old) wait = Array.from({length: left}, () => `<div class="job loading"><span class="spin" aria-hidden="true"></span><span class="txt"><span class="pt">Finding a new job…</span><span class="pm">It shows up here for you to check first</span></span></div>`).join("");
-    else if (left) wait = `<div class="job loading"><span class="txt"><span class="pt">No new jobs yet</span><span class="pm">Ask about them in the chat below.</span></span></div>`;
+    else if (left) wait = `<div class="job loading"><span class="txt"><span class="pt">No new jobs yet</span><span class="pm">Start a new search to get a fresh list.</span></span>${trigOf(v.r) && canChat() ? `<button type="button" class="btn" data-act="runnow" data-key="${esc(v.r.key)}" ${runNowState.get(v.r.key) === "starting" ? "disabled" : ""}>${runNowState.get(v.r.key) === "starting" ? "Starting…" : "Search again"}</button>` : ""}</div>`;
   }
   const main = open.length || wait ? `<div class="group">${open.map(it => jobRow(v, it, done, no, asked, w)).join("")}${wait}</div>` : "";
   const app = shut.length ? `<div class="sechead"><p class="label">Applied (${shut.length})</p>${foldBtn("appliedjobs", "applied jobs")}</div>${isFolded("appliedjobs") ? "" : `<div class="group">${shut.map(it => jobRow(v, it, done, no, asked, w)).join("")}</div>`}` : "";
   return main + app;
 }
+const WHY_NOT = ["Wrong place", "Not my field", "Wrong level", "The company", "Pay"];
+const whyOf = id => String(drafts.get("why:" + id) || "").split(", ").filter(w => WHY_NOT.includes(w));
 function picksHtml(v){
   if (!v.items.length) return "";
   const id = v.listId, done = doneFor(id, v.items), total = v.items.length;
   const left = v.items.filter(it => !done.has(it.n)).map(it => it.n);
   if (!left.length) return `<p class="sm center">All ${total} marked applied ✓</p>${logHtml(v)}`;
   const plan = planOf(v), busy = !!v.sid && sending.has(v.sid), g = plan.go.length, k = plan.swap.length;
-  const label = g && k ? `Apply to ${g} · find ${k} more` : g ? `Apply to ${g}` : `Find ${k} other job${k === 1 ? "" : "s"}`;
+  const letters = v.r.action === "cover_letters", doG = letters ? `Draft ${g} cover letter${g === 1 ? "" : "s"}` : `Apply to ${g}`;
+  const label = g && k ? `${doG} · find ${k} more` : g ? doG : `Find ${k} other job${k === 1 ? "" : "s"}`;
   let send = "";
   if (g || k){
-    const why = k ? `<div class="why"><textarea data-draft="why:${esc(id)}" maxlength="600" placeholder="Why not ${k === 1 ? "that one" : "those " + k}? (optional)" aria-label="Why (optional)">${esc(drafts.get("why:" + id) || "")}</textarea></div>` : "";
-    const hint = g && k ? `Claude starts these ${g}${OPEN_CHROME_ON_PICKS ? " in Chrome" : ""} and looks for ${k} new job${k === 1 ? "" : "s"}. New ones show up here and wait for your go-ahead.` : g ? (OPEN_CHROME_ON_PICKS ? "Chrome opens and Claude starts these applications." : "Claude starts these applications.") : "New ones show up here and wait for your go-ahead. Nothing is applied to.";
+    const why = k ? `<div class="whychips" role="group" aria-label="Why not? (optional)"><p class="sm">Why not ${k === 1 ? "that one" : "those " + k}? (optional)</p>${WHY_NOT.map(w => { const on = whyOf(id).includes(w); return `<button type="button" class="chipbtn${on ? " on" : ""}" data-act="whychip" data-key="${esc(id)}" data-v="${esc(w)}" aria-pressed="${on}">${esc(w)}</button>`; }).join("")}</div>` : "";
+    const starts = letters ? `Claude drafts a cover letter for each in your Google Drive` : `Claude starts these ${g}${OPEN_CHROME_ON_PICKS ? " in Chrome" : ""}`;
+    const hint = g && k ? `${starts} and looks for ${k} new job${k === 1 ? "" : "s"}. New ones show up here and wait for your go-ahead.` : g ? (letters ? starts + "." : OPEN_CHROME_ON_PICKS ? "Chrome opens and Claude starts these applications." : "Claude starts these applications.") : `New ones show up here and wait for your go-ahead. Nothing is ${letters ? "drafted" : "applied to"}.`;
     if (v.sid && canChat()){
       send = `${why}<button type="button" class="cta wide" data-act="sendplan" data-key="${esc(id)}" ${busy ? "disabled" : ""}>${busy ? "Sending…" : label}</button>
         ${busy ? "" : `<p class="sm center">${hint}</p>`}`;
@@ -1617,7 +2565,7 @@ function detailHtml(x){
     ? "It was due earlier today. If it runs on your computer, the computer may have been asleep; it usually catches up when it wakes."
     : v.ok ? String(v.e.details || "") : "";
   const dock = picksHtml(v) + (v.sid ? chatHtml(v.sid)
-    : `${r.cta && status === "worked" ? claudeLink(r.cta.url, esc(r.cta.label), "cta wide") : ""}${status === "missed" || !v.ok ? "" : `<p class="sm center">No message box yet: this routine doesn't report its run link.</p>`}`);
+    : `${r.cta && status === "worked" ? claudeLink(r.cta.url, esc(r.cta.label), "cta wide") : ""}`);
   return `<div class="nav"><button type="button" class="textbtn back" data-act="back">‹ Today</button><span class="navr"><button type="button" class="textbtn" data-act="refresh">${refreshing ? "Refreshing…" : "Refresh"}</button><button type="button" class="textbtn more-btn" data-act="menu" aria-label="More" aria-expanded="${menuOpen}">•••</button></span></div>
     ${menuOpen ? menuHtml(v) : ""}
     <div><h2 class="title">${esc(r.name)}</h2><p class="sm">${v.when ? esc(v.when) : ""}${status === "failed" || status === "missed" || status === "running" ? ` · <span class="st ${status}">${STATUS_LABEL[status]}</span>` : ""}</p></div>
@@ -1673,28 +2621,14 @@ function renderManage(){
     ${routines.map(r => `<div class="rrow"><div class="ico" style="background:var(--${r.tint})">${ICONS[r.icon]}</div>
       <div class="txt"><b>${esc(r.name)}</b><p class="sm">${esc(describeSchedule(r))}</p></div>
       <div class="links"><button class="btn" type="button" data-act="block" data-key="${esc(r.key)}">Paste block</button><button class="btn" type="button" data-act="edit" data-key="${esc(r.key)}">Edit</button><button class="btn danger" type="button" data-act="remove" data-key="${esc(r.key)}">Remove</button></div></div>`).join("") || `<p class="sm">No routines yet.</p>`}
-    <div class="links"><button class="btn primary" type="button" data-act="add">Add a routine</button>${setupMode() === null && setupSteps().count < 4 ? `<button class="btn" type="button" data-act="showsetup">Setup checklist</button>` : ""}<button class="btn" type="button" data-act="closemanage">Close</button></div>
+    ${answers.length ? `<h2>Your saved answers</h2><p class="sm">Routines read these before they start, so they never ask the same thing twice.</p>
+      ${answers.map((x, i) => `<div class="rrow"><div class="txt"><b>${esc(x.q)}</b><p class="sm">${esc(x.a)}</p></div><div class="links"><button class="btn danger" type="button" data-act="forget" data-key="${i}">Remove</button></div></div>`).join("")}` : ""}
+    <div class="links"><button class="btn primary" type="button" data-act="add">Add a routine</button><button class="btn" type="button" data-act="starters">Add starter routines</button>${setupMode() === null && setupSteps().count < 4 ? `<button class="btn" type="button" data-act="showsetup">Setup checklist</button>` : ""}<button class="btn" type="button" data-act="closemanage">Close</button></div>
     <p class="err-msg" id="manageerr" hidden></p>`;
 }
 
-function feedBlock(key){
-  return `
-
-FINAL STEP — WRITE TO THE ROUTINE FEED (always do this, last, even if an earlier step said to stop, stop silently, or the run failed or found nothing)
-The user has a feed page that shows what each routine did today. It reads small result files from one Google Drive folder.
-1. With the Google Drive connector, call create_file with:
-   - parentId: "${folderId}" (the "${FOLDER_NAME}" folder)
-   - title: "${key}__<current UTC time as YYYY-MM-DDTHH-MM-SSZ>.json"
-   - contentMimeType: "application/json", disableConversionToGoogleType: true
-   - textContent: ONE JSON object, nothing else:
-     {"routine":"${key}","status":"worked" | "nothing_new" | "failed","finished_at":"<ISO 8601 UTC>","headline":"<the main output in one line, max 70 chars>","chips":["<up to 4 short facts, max 25 chars each>"],"details":"<plain text, max 400 chars: what was done, anything the user must do>","links":[{"label":"<short>","url":"<https link>"}]}
-   The headline is the most useful thing this run produced, e.g. "3 emails need a reply" or "Nothing new today" (status nothing_new).
-   status: "worked" = did its job and produced something; "nothing_new" = ran fine but there was nothing to do; "failed" = could not finish (say why in details).
-   If this run gives the user a numbered list to choose from, also add "items": [{"n":<number>,"company":"<name>","role":"<title>","location":"<place>","note":"<max 80 chars>","fit":"<max 140 chars>","url":"<https link>"}] (same numbers as in your message, max 40); the page shows them as a checklist.
-   Also add "run_url": this conversation's link, "https://claude.ai/code/session_<id>". To get <id>, run with Bash: printenv | grep -oE '(cse|session)_[A-Za-z0-9]{20,}' | head -1 — and if it starts with "cse_", replace that with "session_". If nothing is found, leave run_url out. Never write any other environment value anywhere.
-   Privacy: names of companies, titles, dates and counts are fine. Never include email bodies, email addresses, phone numbers, or personal details about other people. Links only if they start with https://.
-2. Then call search_files with query "parentId = '${folderId}' and title contains '${key}__' and createdTime < '<UTC time 7 days ago, RFC 3339>'" and trash_file each result. Only ever trash files whose title starts with "${key}__".
-3. If any of this fails, do not retry more than once and do not fail the run because of it; mention "feed write failed" in your notification if you send one.`;
+function feedBlock(key){ // the final step every routine needs, with this folder and key filled in
+  return "\n\n" + FEED_BLOCK.split("{{FOLDER_ID}}").join(folderId).split("{{KEY}}").join(key);
 }
 
 // --- actions --------------------------------------------------------------------
@@ -1728,7 +2662,8 @@ document.addEventListener("click", async ev => {
   ev.preventDefault(); ev.stopImmediatePropagation();
   if (!desk || !desk.childProcess || !APP_LINK_RE.test(a.dataset.app)){ appNote(a, "Couldn't open this in the Claude app here."); return; }
   try {
-    const r = await desk.childProcess.exec("/usr/bin/open " + JSON.stringify(a.dataset.app), {timeout: 10000});
+    const link = a.dataset.app; // checked against APP_LINK_RE above: no quotes or spaces in it
+    const r = await desk.childProcess.exec((isWin() ? 'start "" ' : OS === "linux" ? "xdg-open " : "/usr/bin/open ") + JSON.stringify(link), {timeout: 10000});
     if (r.code !== 0) throw new Error("open exited " + r.code + " " + String(r.stderr || "").slice(0, 80));
     appNote(a, "Opened in the Claude app.");
   } catch (err) {
@@ -1784,6 +2719,7 @@ document.addEventListener("click", async ev => {
     if (act === "showall"){ showAll.add(key); render(); return; }
     if (act === "nope") return toggleNope(key, Number(b.dataset.n));
     if (act === "sendplan") return sendPlan(key);
+    if (act === "whychip"){ const cur = whyOf(key), w = b.dataset.v; drafts.set("why:" + key, (cur.includes(w) ? cur.filter(x => x !== w) : cur.concat(w)).join(", ")); render(); return; }
     if (act === "answer") return answerJob(key, Number(b.dataset.n));
     if (act === "chatmin"){
       const was = document.querySelector("#detail .chat"), from = was ? was.offsetHeight : 0;
@@ -1795,7 +2731,7 @@ document.addEventListener("click", async ev => {
     if (act === "send") return sendToRun(key, drafts.get(key));
     if (act === "sendpicks") return sendToRun(key, b.dataset.msg, {chrome:OPEN_CHROME_ON_PICKS});
     if (act === "perms"){ // must be called straight from the click
-      desk.permissions.manage().then(() => { chatError.delete(key); render(); }).catch(() => { chatError.set(key, "Open the Routine Feed menu in the menu bar, then Permissions."); render(); });
+      desk.permissions.manage().then(() => { chatError.delete(key); render(); }).catch(() => { chatError.set(key, `Open ${WHERE_PERMS()}.`); render(); });
       return;
     }
     if (act === "setup") return createFolder(b);
@@ -1823,6 +2759,8 @@ document.addEventListener("click", async ev => {
     if (act === "block"){ const r = routines.find(x => x.key === key); formState = {block:feedBlock(key), name:r.name, url:r.url}; render(); return; }
     if (act === "closeform"){ formState = null; render(); return; }
     if (act === "closemanage"){ manageOpen = false; render(); return; }
+    if (act === "forget") return forgetAnswer(Number(key));
+    if (act === "starters"){ manageOpen = false; newWiz(2); wiz.manual = true; saveWiz(); wizRows.clear(); cc = null; render(); window.scrollTo(0, 0); return; }
     if (act === "remove") return removeRoutine(b, key);
     if (act === "copy"){
       const t = $("blocktext");
@@ -1883,7 +2821,7 @@ async function saveRoutine(ev){
   if (!name) return fail("Enter a name for the routine.");
   if (!days.length) return fail("Pick at least one day.");
   if (!times) return fail("Enter times like 08:00 or 08:00, 19:30.");
-  if (!validTz(tz)) return fail("Enter a time zone like America/New_York or Europe/Madrid.");
+  if (!validTz(tz)) return fail("Enter a time zone like America/New_York or Europe/Berlin.");
   if (url && !safeUrl(url)) return fail("The routine link should start with https://");
   if ((ctal && !ctau) || (!ctal && ctau)) return fail("Fill in both the button label and its link, or leave both empty.");
   if (ctau && !safeUrl(ctau)) return fail("The button link should start with https://");
@@ -1968,7 +2906,10 @@ function onList(result){
   const list = (p && Array.isArray(p.files)) ? p.files : [];
   const byNew = (a,b) => Date.parse(b.createdTime) - Date.parse(a.createdTime);
   configFiles = list.filter(f => configKeyOf(f.title)).sort(byNew);
+  justWritten = justWritten.filter(j => j.until > Date.now() && !configFiles.some(f => f.title === j.file.title));
+  if (justWritten.length) configFiles = justWritten.map(j => j.file).concat(configFiles).sort(byNew);
   files = list.filter(f => keyOf(f.title)).sort(byNew);
+  onAnswerFiles(list.filter(f => String(f.title || "").startsWith("answers__")).sort(byNew));
   replyFiles = list.filter(f => replySidOf(f.title)).sort(byNew);
   for (const f of replyFiles) if (loadChat(replySidOf(f.title)).length) readEntry(f);
   lastFetch = (result.cache && result.cache.storedAt) || Date.now();
@@ -2074,6 +3015,7 @@ async function boot2(){
     if (run !== bootRun) return;
     folderId = id;
     folderState = folderId ? "ready" : "missing";
+    if (folderId) lsSet("hadFolder", "1");
     clearTimeout(watchdog);
     if (folderId){ stage = "reading results"; footer(); await refresh(); startWatch(); }
     if (run !== bootRun) return;
@@ -2105,9 +3047,11 @@ function drawIcon(){
   g.fillStyle = "#4fcf93"; g.beginPath(); g.arc(128, 128, 16, 0, 2*Math.PI); g.fill();
   return c.toDataURL("image/png");
 }
+OS = /Windows/i.test(navigator.userAgent) ? "win32" : /Linux/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent) ? "linux" : "darwin";
 (async function desktopSetup(){
   desk = window.claude && window.claude.use ? await window.claude.use("desktop").catch(() => null) : null;
   if (!desk) return;
+  if (desk.os && desk.os.platform){ OS = await desk.os.platform().catch(() => OS) || OS; WINDOW_HIDDEN = hiddenMsg(); render(); }
   if (desk.app){ // running as the installed app
     installState = "app";
     pollSoon();
