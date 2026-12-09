@@ -701,7 +701,10 @@ const CLAUDE_PATHS_WIN = ["~\\.local\\bin\\claude.exe"];
 // The computer this app runs on: "darwin", "win32" or "linux" (desk.os.platform() needs no permission). Set by desktopSetup.
 let OS = "darwin";
 const isWin = () => OS === "win32";
-const WHERE_PERMS = () => isWin() ? "the Worklaude icon in the system tray (bottom right of the taskbar), then Permissions" : OS === "linux" ? "the Worklaude icon in the system tray, then Permissions" : "the menu bar: Worklaude, then Permissions";
+// Windows and Linux have no menu bar, and this app adds no tray icon, so there the Open Permissions button (PERMS_BTN,
+// shown next to every message that uses this) is the only way in.
+const WHERE_PERMS = () => OS === "darwin" ? "the menu bar: Worklaude, then Permissions" : "the Open Permissions button";
+const PERMS_BTN = `<div class="links"><button type="button" class="btn" data-perms="1">Open Permissions</button></div>`;
 const REPLY_WAIT = 15*6e4;
 const drafts = new Map();   // session id -> text typed but not sent
 const sending = new Set();  // session ids with a send in progress
@@ -747,11 +750,18 @@ async function checkAccess(){
   if (changed) render();
 }
 function renderAccess(){
-  const box = $("access"), need = canChat() && (access === "prompt" || access === "denied");
+  // the setup steps ask for full access themselves, with their own button
+  const box = $("access"), need = canChat() && (access === "prompt" || access === "denied") && setupMode() !== "wizard";
   box.hidden = !need;
-  setHtml(box, need ? `<div class="note"><p><b>Messaging is off.</b> Turn on full access from ${WHERE_PERMS()}. It lets the page run programs and change files on this computer.</p></div>` : "");
+  setHtml(box, need ? `<div class="note"><p><b>Messaging is off.</b> Turn on full access from ${WHERE_PERMS()}. It lets the page run programs and change files on this computer.</p>${PERMS_BTN}</div>` : "");
 }
 window.addEventListener("focus", () => checkAccess());
+const PERMS_FAIL = "Couldn't open Permissions. Close Worklaude, open it again and press this again.";
+document.addEventListener("click", ev => { // every data-perms button; manage() must be called straight from the click
+  const b = ev.target.closest && ev.target.closest("[data-perms]");
+  if (!b || !desk || !desk.permissions) return;
+  desk.permissions.manage().then(() => checkAccess()).catch(() => { b.textContent = PERMS_FAIL; });
+});
 async function openChrome(){
   const cmd = isWin() ? 'start "" chrome' : OS === "linux" ? "google-chrome || xdg-open about:blank" : '/usr/bin/open -g -a "Google Chrome"';
   const r = await desk.childProcess.exec(cmd, {timeout: 10000});
@@ -762,8 +772,17 @@ async function findClaude(){
     const full = /^~[\\/]/.test(path) ? (await desk.os.homedir()) + path.slice(1) : path;
     if (await desk.fs.exists(full)) return full;
   }
+  if (isWin()){ // other installers (WinGet, say) put claude.exe somewhere on the Path: exec runs in cmd.exe, which has where
+    const r = await desk.childProcess.exec("where claude.exe", {timeout: 10000}).catch(() => null);
+    const hit = r && r.code === 0 && String(r.stdout || "").split(/\r?\n/).map(s => s.trim()).find(s => /^[a-z]:\\.+\\claude\.exe$/i.test(s));
+    if (hit && await desk.fs.exists(hit)) return hit;
+  }
   throw new Error("the claude command isn't installed on this computer");
 }
+// Windows caps a whole command line at 32,767 characters (macOS allows about a megabyte). Over it, spawn fails with a
+// code no one can act on, so say what happened instead.
+const WIN_CMD_MAX = 32000;
+const tooLongForWin = (bin, args) => isWin() && [bin, ...args].reduce((n, a) => n + String(a).length + 3, 0) > WIN_CMD_MAX;
 // One RemoteTrigger call through `claude mcp serve`: this computer's Claude Code talks to the routines API with your
 // Claude login. No AI model is involved, so a prompt reaches the routine exactly as written, and it costs nothing.
 // args: {action:"list"|"get"|"create"|"update"|"run", trigger_id?, body?}. Resolves the API's JSON; rejects on any other status.
@@ -803,6 +822,7 @@ function remoteTrigger(bin, args){
 function runClaude(bin, args, opts){
   return new Promise((resolve, reject) => {
     let out = "", err = "", done = false;
+    if (tooLongForWin(bin, args)) return reject(new Error("the message is too long to hand to Claude Code on Windows. Send a shorter one"));
     const child = opts ? desk.childProcess.spawn(bin, args, opts) : desk.childProcess.spawn(bin, args);
     const finish = (fn, v) => { if (done) return; done = true; clearTimeout(timer); fn(v); };
     const timer = setTimeout(() => { child.kill().catch(() => {}); finish(reject, new Error("no answer after 90 seconds, so it may or may not have arrived")); }, 90000);
@@ -1077,7 +1097,7 @@ function chatHtml(sid){ // no chat box: only what the run said back after a butt
   const busy = sending.has(sid), since = waitingSince(sid), min = chatMin();
   const wait = busy ? "Sending…" : since ? (Date.now() - since < REPLY_WAIT ? "Waiting for Claude…" : "No update saved yet. Open the run from the ••• menu.") : "";
   const err = chatError.has(sid) ? `<p class="err-msg">${esc(chatError.get(sid))}</p>` : "";
-  const perms = chatError.get(sid) === NO_ACCESS ? `<div class="links"><button type="button" class="btn" data-act="perms" data-key="${sid}">Open Permissions</button></div>` : "";
+  const perms = [NO_ACCESS, WINDOW_HIDDEN, PERMS_FAIL].includes(chatError.get(sid)) ?`<div class="links"><button type="button" class="btn" data-act="perms" data-key="${sid}">Open Permissions</button></div>` : "";
   if (!list.length && !wait && !err) return "";
   if (min) return `<div class="chat min">
     <button type="button" class="chatbar" data-act="chatmin" aria-expanded="false"><b>Updates</b><span>${esc(wait || (last ? last.text : ""))}</span>${unread(sid) ? `<i class="dotnew" aria-label="New update"></i>` : ""}<em aria-hidden="true">⌃</em></button>
@@ -1342,7 +1362,7 @@ const inmailText = m => String(m || "").replace(/^(Hi [^,\n]+,)\s*thanks for con
 const isOutreachRoutine = r => !!r && /outreach/i.test((r.name || "") + " " + (r.key || ""));
 function outreachPeopleHtml(){ // the same cards, on the outreach routine's own screen
   if (!OUTREACH_CSV) return "";
-  if (!outreach) return `<p class="sm">${canChat() && access === "granted" ? "Loading the people…" : `Turn on full access (${WHERE_PERMS()}) to see the people here.`}</p>`;
+  if (!outreach) return canChat() && access === "granted" ? `<p class="sm">Loading the people…</p>` : `<p class="sm">Turn on full access (${WHERE_PERMS()}) to see the people here.</p>${canChat() ? PERMS_BTN : ""}`;
   if (outreach.error) return `<p class="sm">Couldn't read the outreach list: ${esc(outreach.error)}</p>`;
   const todo = outreach.rows.filter(stillNeeded);
   return todo.length ? `<div class="people">${todo.map(personCard).join("")}</div>${outreachNote ? `<p class="sm">${esc(outreachNote)}</p>` : ""}` : `<div class="note"><p>No messages waiting. New ones arrive after Monday's run.</p></div>`;
@@ -2358,7 +2378,7 @@ const SCREENS = [
     const done = picked().every(s => made[s.id] && made[s.id].cfg), started = wizRows.size > 0 || Object.keys(made).length > 0;
     return {title: done ? "Your routines are ready" : "Create your routines",
       sub: done ? "Each one has the feed step built in, so it reports here." : "Makes the folder and each routine, with its instructions written from your answers.",
-      body:`<div class="wrows">${rows.join("")}</div>${wizErr ? `<p class="werr" role="alert">${esc(wizErr)}</p>` : ""}`,
+      body:`<div class="wrows">${rows.join("")}</div>${wizErr ? `<p class="werr" role="alert">${esc(wizErr)}</p>` : ""}${[wizErr, ...[...wizRows.values()].map(x => x.text)].some(t => /full access is off/i.test(t || "")) ? PERMS_BTN : ""}`,
       main: done ? ["Next", "next"] : creating ? ["Creating…", "create", true] : [started ? "Try again" : "Create my routines", "create"], back: !creating};
   },
   function done(){
@@ -2761,7 +2781,7 @@ document.addEventListener("click", async ev => {
     if (act === "send") return sendToRun(key, drafts.get(key));
     if (act === "sendpicks") return sendToRun(key, b.dataset.msg, {chrome:OPEN_CHROME_ON_PICKS});
     if (act === "perms"){ // must be called straight from the click
-      desk.permissions.manage().then(() => { chatError.delete(key); render(); }).catch(() => { chatError.set(key, `Open ${WHERE_PERMS()}.`); render(); });
+      desk.permissions.manage().then(() => { chatError.delete(key); render(); checkAccess(); }).catch(() => { chatError.set(key, OS === "darwin" ? `Open ${WHERE_PERMS()}.` : PERMS_FAIL); render(); });
       return;
     }
     if (act === "setup") return createFolder(b);

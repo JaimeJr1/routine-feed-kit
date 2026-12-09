@@ -1,0 +1,27 @@
+name: Windows check
+# On a real Windows computer: installs Claude Code with the exact command the setup screen shows, then runs the page's
+# own Claude Code code against it (tests/os-check.mjs). The Claude desktop app itself can't run here.
+on:
+  push:
+    branches: [main]
+    paths: ["routine-feed.html", "tests/**", ".github/workflows/windows-check.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Claude Code the way the setup screen says (Windows PowerShell)
+        shell: powershell
+        run: |
+          $cmd = node tests/os-check.mjs install-command
+          Write-Host "Running: $cmd"
+          Invoke-Expression $cmd
+      - name: Run the page's Claude Code code on Windows
+        run: node tests/os-check.mjs

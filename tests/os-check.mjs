@@ -1,0 +1,210 @@
+// Runs the page's own Claude Code code on this computer (Windows or Mac) with a stand-in for the desktop app's API that
+// behaves as its docs say: exec runs in cmd.exe on Windows (a shell elsewhere), and plain spawn refuses .cmd and .bat.
+// The pieces are cut out of routine-feed.html, so this checks the code people actually get.
+//   node tests/os-check.mjs                   run the checks (exit code 1 if one fails)
+//   node tests/os-check.mjs install-command   print the setup screen's install command for this computer
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import cp from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const page = fs.readFileSync(path.join(here, "..", "routine-feed.html"), "utf8");
+const WIN = process.platform === "win32";
+
+const inst = /const cmd = isWin\(\) \? "([^"]*install\.ps1[^"]*)" : "([^"]*install\.sh[^"]*)";/.exec(page);
+if (!inst) throw new Error("install command not found in the page");
+if (process.argv[2] === "install-command"){ process.stdout.write(WIN ? inst[1] : inst[2]); process.exit(0); }
+
+// A one-line const ends with its line; a top-level function ends at the first line that is just "}".
+function piece(start){
+  const i = page.indexOf("\n" + start);
+  if (i < 0) throw new Error("not in the page: " + start);
+  const line = page.slice(i + 1, page.indexOf("\n", i + 1));
+  if (/^(const|let) /.test(line) && line.trimEnd().endsWith(";")) return line;
+  const end = page.indexOf("\n}\n", i + 1);
+  return page.slice(i + 1, end + 2);
+}
+
+// --- the desktop app's API, as desktop.d.ts describes it ---------------------------------------------------------
+function spawnLike(command, args = [], o = {}){
+  const L = {out: [], err: [], exit: [], close: [], error: []};
+  const emit = (k, ...v) => L[k].forEach(f => f(...v));
+  let child = null;
+  try { child = cp.spawn(command, args, {cwd: o.cwd, shell: !!o.shell, windowsHide: true}); }
+  catch (e){ setTimeout(() => emit("error", e), 0); } // "a refusal arrives as its error event"
+  if (child){
+    child.stdout.setEncoding("utf8"); child.stderr.setEncoding("utf8");
+    child.stdout.on("data", c => emit("out", c)); child.stderr.on("data", c => emit("err", c));
+    child.on("error", e => emit("error", e));
+    child.on("exit", (c, s) => emit("exit", c, s)); child.on("close", (c, s) => emit("close", c, s));
+  }
+  return {
+    pid: Promise.resolve(child ? child.pid : null),
+    stdout: {on: (_, f) => L.out.push(f)}, stderr: {on: (_, f) => L.err.push(f)},
+    stdin: {
+      write: d => new Promise((res, rej) => child ? child.stdin.write(d, e => e ? rej(e) : res()) : rej(new Error("ESRCH: not running"))),
+      end: () => new Promise(res => child ? child.stdin.end(res) : res()),
+    },
+    on: (ev, f) => (L[ev] || (L[ev] = [])).push(f),
+    kill: () => Promise.resolve(child ? child.kill() : false),
+  };
+}
+const makeDesk = (home = os.homedir()) => ({
+  os: {platform: async () => process.platform, homedir: async () => home, tmpdir: async () => os.tmpdir()},
+  fs: {
+    exists: async p => fs.existsSync(p),
+    readFile: (p, enc) => fsp.readFile(p, enc),
+    writeFile: (p, d, enc) => fsp.writeFile(p, d, enc),
+    mkdir: (p, o) => fsp.mkdir(p, o),
+    rm: (p, o) => fsp.rm(p, o),
+  },
+  childProcess: {
+    exec: (command, o = {}) => new Promise(res => cp.exec(command, {timeout: o.timeout, cwd: o.cwd, windowsHide: true},
+      (e, stdout, stderr) => res({stdout, stderr, code: e ? (typeof e.code === "number" ? e.code : 1) : 0, signal: (e && e.signal) || null, truncated: false}))),
+    spawn: spawnLike,
+  },
+});
+
+// --- the page's code ------------------------------------------------------------------------------------------------
+const store = new Map();
+const src = [
+  'let OS = "darwin";',
+  piece("const CLAUDE_PATHS = "), piece("const CLAUDE_PATHS_WIN = "), piece("const isWin = "),
+  piece("async function findClaude(){"), piece("const WIN_CMD_MAX = "), piece("const tooLongForWin = "),
+  piece("function remoteTrigger(bin, args){"), piece("function runClaude(bin, args, opts){"),
+  piece("const CURL = "), piece("async function fetchLogo(domain){"),
+  "return {setOS: v => { OS = v; }, findClaude, runClaude, remoteTrigger, CURL, fetchLogo};",
+].join("\n");
+const load = desk => new Function("desk", "logoBusy", "canChat", "access", "lsSet", "render", "dayKey", src)(
+  desk, new Set(), () => true, "granted", (k, v) => store.set(k, v), () => {}, () => "today");
+
+const results = [];
+const note = (st, name, detail = "") => { results.push({st, name, detail}); console.log(`${st.padEnd(4)} ${name}${detail ? ": " + detail : ""}`); };
+async function check(name, fn){
+  try { const d = await fn(); note(d && d.st || "PASS", name, d && d.detail !== undefined ? d.detail : (typeof d === "string" ? d : "")); }
+  catch (e){ note("FAIL", name, String(e && e.message || e).slice(0, 300)); }
+}
+const must = (ok, msg) => { if (!ok) throw new Error(msg); };
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "worklaude-check-"));
+
+const desk = makeDesk(), P = load(desk);
+P.setOS(await desk.os.platform());
+let bin = null;
+
+await check("Platform", async () => process.platform + " " + os.release());
+await check("Finds the claude command where the installer puts it", async () => {
+  bin = await P.findClaude();
+  if (WIN) must(bin.toLowerCase() === path.join(os.homedir(), ".local", "bin", "claude.exe").toLowerCase(), "found " + bin);
+  return bin;
+});
+if (!bin){ finish(); }
+
+await check("claude --version runs", async () => {
+  const r = await P.runClaude(bin, ["--version"]);
+  must(r.code === 0 && /\d+\.\d+/.test(r.out), `code ${r.code}: ${(r.err || r.out).trim().slice(0, 200)}`);
+  return r.out.trim();
+});
+await check("Sign-in check reads claude auth status", async () => {
+  const r = await P.runClaude(bin, ["auth", "status"]);
+  let st = null; try { st = JSON.parse(String(r.out).trim()); } catch {}
+  const signedIn = !!(st && st.loggedIn && (!st.authMethod || st.authMethod === "claude.ai"));
+  return `the setup step would show ${signedIn ? "signed in" : "the sign-in step"} (exit code ${r.code}, ${st ? "JSON" : "not JSON: " + String(r.out || r.err).trim().slice(0, 120)})`;
+});
+await check("The sign-in command's flag exists", async () => {
+  const r = await P.runClaude(bin, ["auth", "login", "--help"]);
+  must(/--claudeai/.test(r.out + r.err), "auth login --help doesn't mention --claudeai: " + (r.out + r.err).trim().slice(0, 200));
+  return "auth login --claudeai";
+});
+await check("Talking to claude mcp serve settles (no hang)", async () => {
+  const t0 = Date.now();
+  let res;
+  try { const d = await P.remoteTrigger(bin, {action: "list"}); res = `answered, ${((d && d.data) || []).length} routines`; }
+  catch (e){ res = "refused: " + String(e && e.message || e).slice(0, 160); }
+  const s = Math.round((Date.now() - t0) / 1000);
+  must(!/no answer after 60 seconds/.test(res), "it hung for 60 seconds");
+  return `${res} (${s} s)`;
+});
+await check("Text with quotes, &, %, backslashes and new lines arrives unchanged", async () => {
+  const echo = path.join(tmp, "echo.js");
+  fs.writeFileSync(echo, "process.stdout.write(JSON.stringify(process.argv.slice(2)))");
+  const tricky = 'He said "hi" & left; 50% off %PATH% ^caret | pipe\nnew line\ttab C:\\dir\\ end\\ "quoted\\"" trailing\\';
+  const r = await P.runClaude(process.execPath, [echo, "-p", "--", tricky]);
+  let got = null; try { got = JSON.parse(r.out); } catch {}
+  must(got && got[2] === tricky, "got " + JSON.stringify(got));
+  return "same text back";
+});
+if (WIN){
+  await check("A .cmd program is refused (why the page only uses claude.exe)", async () => {
+    const c = path.join(tmp, "x.cmd"); fs.writeFileSync(c, "@echo hi\r\n");
+    let msg = "";
+    try { await P.runClaude(c, []); } catch (e){ msg = String(e && e.message || e); }
+    must(msg, "it ran");
+    return "refused: " + msg.slice(0, 80);
+  });
+  await check("Very long messages get a clear error instead of a crash", async () => {
+    let msg = "";
+    try { await P.runClaude(bin, ["-p", "--", "x".repeat(40000)]); } catch (e){ msg = String(e && e.message || e); }
+    must(/too long/.test(msg), "got: " + (msg || "it ran"));
+    return msg;
+  });
+  await check("Finds claude.exe on the Path when it's somewhere else (WinGet)", async () => {
+    const fakeHome = path.join(tmp, "home"); fs.mkdirSync(fakeHome);
+    const was = process.env.PATH;
+    process.env.PATH = path.dirname(bin) + ";" + was;
+    try {
+      const Q = load(makeDesk(fakeHome)); Q.setOS("win32");
+      const got = await Q.findClaude();
+      must(got.toLowerCase() === bin.toLowerCase(), "found " + got);
+      return got;
+    } finally { process.env.PATH = was; }
+  });
+  await check("The sign-in command is valid PowerShell", async () => {
+    const t = /const cmd = isWin\(\) \? `([^`]*auth login[^`]*)`/.exec(page);
+    must(t, "sign-in command not found in the page");
+    const line = t[1].replace("${cc.bin}", bin);
+    const f = path.join(tmp, "signin.ps1"); fs.writeFileSync(f, line);
+    const r = cp.spawnSync("powershell", ["-NoProfile", "-Command",
+      `$e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile('${f}', [ref]$null, [ref]$e); $e.Count`], {encoding: "utf8"});
+    must(r.stdout.trim() === "0", "parse errors: " + (r.stdout + r.stderr).trim().slice(0, 200));
+    return line.replace(os.homedir(), "%USERPROFILE%");
+  });
+  await check("Installer and the Path (README says it isn't added)", async () => {
+    const r = cp.spawnSync("powershell", ["-NoProfile", "-Command", "[Environment]::GetEnvironmentVariable('Path','User')"], {encoding: "utf8"});
+    const added = r.stdout.toLowerCase().includes(path.dirname(bin).toLowerCase());
+    return {st: "INFO", detail: added ? "the installer DID add .local\\bin to the user Path" : "not on the user Path, as the README says"};
+  });
+}
+await check("curl is there", async () => {
+  const r = await desk.childProcess.exec(`${P.CURL()} --version`, {timeout: 10000});
+  must(r.code === 0, `${P.CURL()} --version exited ${r.code}`);
+  return r.stdout.split(/\r?\n/)[0];
+});
+await check("Company logos download", async () => {
+  await P.fetchLogo("github.com");
+  const v = store.get("logo:github.com") || "";
+  must(v && !v.startsWith("none:"), "no logo saved (" + (v || "nothing") + ")");
+  return `${v.length} characters of base64`;
+});
+await check("Daily quote downloads", async () => {
+  const m = /exec\(`\$\{CURL\(\)\} (-sf -m 15 https:\/\/zenquotes\.io\/[^`]*)`/.exec(page);
+  must(m, "quote command not found in the page");
+  const r = await desk.childProcess.exec(`${P.CURL()} ${m[1]}`, {timeout: 20000});
+  let q = null; try { q = JSON.parse(r.stdout); } catch {}
+  if (!(Array.isArray(q) && q[0] && q[0].q)) return {st: "WARN", detail: `the quote service didn't answer here (exit ${r.code}); the command itself ran`};
+  return "got a quote";
+});
+finish();
+
+function finish(){
+  fs.rmSync(tmp, {recursive: true, force: true});
+  const failed = results.filter(x => x.st === "FAIL").length;
+  if (process.env.GITHUB_STEP_SUMMARY){
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${process.platform}: ${failed ? failed + " failed" : "all passed"}\n\n| | Check | Detail |\n|---|---|---|\n` +
+      results.map(x => `| ${x.st} | ${x.name} | ${String(x.detail).replace(/\|/g, "\\|").replace(/\n/g, " ")} |`).join("\n") + "\n");
+  }
+  console.log(failed ? `\n${failed} failed` : "\nall passed");
+  process.exit(failed ? 1 : 0);
+}
