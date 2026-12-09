@@ -1418,6 +1418,7 @@ function streakLength(days){
 }
 function renderStreak(){
   const days = markToday(), n = streakLength(days), today = dayKey(Date.now());
+  if (setupMode() === "wizard"){ setHtml($("streak"), ""); return; } // nothing to count yet: the setup screens come first
   const applied = new Set(apps && apps.rows ? apps.rows.map(x => x.applied_date).filter(Boolean) : []);
   const start = new Date(); start.setHours(12,0,0,0);
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - (showMonth ? 28 : 0)); // Monday
