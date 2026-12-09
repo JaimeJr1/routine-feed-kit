@@ -68,7 +68,7 @@ Already have routines of your own? On the Pick step choose **Add them by hand in
   ```
 
   Then open a new terminal.
-- When the app needs full access (the first time, and again after each new version is published) it shows a **Turn on full access** button. Press it and choose Allow. On a Mac the menu bar also works: Worklaude, then Permissions.
+- When the app needs full access (the first time, and again after each new version is published) it shows a **Turn on full access** button. Press it and choose Allow. On a Mac in full screen, Claude can't show that box: use the menu bar instead (Worklaude, then Permissions), which leaves full screen for you.
 
 ## Using it
 

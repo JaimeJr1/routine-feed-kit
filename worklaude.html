@@ -712,6 +712,22 @@ function askAccess(){
   if (!desk || !desk.permissions) return Promise.reject(new Error("ENOSYS: not in the installed app"));
   return (access === "denied" ? desk.permissions.manage() : desk.permissions.request(["full-access"])).then(() => checkAccess());
 }
+// On a Mac, Claude draws no dialog for an installed app while it is full screen: request() just answers "prompt" and
+// manage() fails. Pages can't leave full screen, but Claude's own menu bar item (Worklaude, then Permissions) leaves it
+// first and then opens the dialog. A full-screen window is exactly the screen's size; a zoomed one leaves out the menu bar.
+const fullScreen = () => OS === "darwin" && window.outerWidth >= screen.width && window.outerHeight >= screen.height;
+const LEAVE_FS = "Claude can't show it in full screen. Use the menu bar: Worklaude, then Permissions (Claude leaves full screen for it).";
+// Every press of a full access button: say(text) puts a line on or next to the button. Resolves true once it's on.
+function pressAccess(say){
+  if (fullScreen()) say(LEAVE_FS);
+  return askAccess().then(() => {
+    if (access === "granted") return true;
+    say(access === "denied" ? "Still off. Press this again and switch full access on."
+      : OS === "darwin" ? (fullScreen() ? LEAVE_FS : "No Allow box? Use the menu bar: Worklaude, then Permissions.") : "Still off. Close Worklaude, open it again and press this again.");
+    return false;
+  }, e => { say(accessFail(e)); return false; });
+}
+const ACCESS_RETRY = /^(Didn't open \(|No Allow box\?|Still off\.|Claude can't show it)/;
 const accessFail = e => `Didn't open (${(/^[A-Z]{3,}\b/.exec(String(e && e.message || e)) || ["no reason given"])[0]}). ` +
   (OS === "darwin" ? "Use the menu bar instead: Worklaude, then Permissions." : "Close Worklaude, open it again and press this again.");
 const REPLY_WAIT = 15*6e4;
@@ -783,7 +799,7 @@ function renderAccess(){
   const box = $("access"), today = canChat() && setupMode() !== "wizard", need = today && (access === "prompt" || access === "denied");
   const cc = today && !need && access === "granted" && ccHere && ccHere.err ? ccHere : null;
   box.hidden = !need && !cc;
-  setHtml(box, need ? `<div class="note"><p><b>Messaging is off.</b> Turn on full access from ${WHERE_PERMS()}. It lets the page run programs and change files on this computer.</p>${PERMS_BTN}</div>`
+  setHtml(box, need ? `<div class="note"><p><b>Messaging is off.</b> Press Turn on full access, then Allow. It lets the page run programs and change files on this computer.${OS === "darwin" ? " In full screen Claude can't show the box: use the menu bar instead, Worklaude, then Permissions." : ""}</p>${PERMS_BTN}</div>`
     : cc ? `<div class="note"><p><b>Set up Claude Code on this computer.</b> Apply, Run it now and sending your picks use it. It's the same Claude account, nothing new to pay for.</p>
       ${ccSteps(cc.err, cc.bin, cc.api)}<div class="links"><button type="button" class="btn primary" data-wiz="cchere">Check again</button></div></div>` : "");
 }
@@ -791,7 +807,7 @@ window.addEventListener("focus", () => checkAccess());
 document.addEventListener("click", ev => { // every data-perms button; manage() must be called straight from the click
   const b = ev.target.closest && ev.target.closest("[data-perms]");
   if (!b || !desk || !desk.permissions) return;
-  askAccess().catch(e => { b.textContent = accessFail(e); });
+  pressAccess(t => { b.textContent = t; });
 });
 // Windows finds "chrome" through its App Paths entry. Without one, `start` shows a "cannot find chrome" box and waits
 // for OK, so look for the entry first (per-user install, then machine-wide, then a 32-bit install).
@@ -1164,7 +1180,7 @@ function chatHtml(sid){ // no chat box: only what the run said back after a butt
   const busy = sending.has(sid), since = waitingSince(sid), min = chatMin();
   const wait = busy ? "Sending…" : since ? (Date.now() - since < REPLY_WAIT ? "Waiting for Claude…" : "No update saved yet. Open the run from the ••• menu.") : "";
   const err = chatError.has(sid) ? `<p class="err-msg">${esc(chatError.get(sid))}</p>` : "";
-  const perms = ([NO_ACCESS, WINDOW_HIDDEN].includes(chatError.get(sid)) || /^Didn't open \(/.test(chatError.get(sid) || "")) ?`<div class="links"><button type="button" class="btn" data-act="perms" data-key="${sid}">Turn on full access</button></div>` : "";
+  const perms = ([NO_ACCESS, WINDOW_HIDDEN].includes(chatError.get(sid)) || ACCESS_RETRY.test(chatError.get(sid) || "")) ?`<div class="links"><button type="button" class="btn" data-act="perms" data-key="${sid}">Turn on full access</button></div>` : "";
   if (!list.length && !wait && !err) return "";
   if (min) return `<div class="chat min">
     <button type="button" class="chatbar" data-act="chatmin" aria-expanded="false"><b>Updates</b><span>${esc(wait || (last ? last.text : ""))}</span>${unread(sid) ? `<i class="dotnew" aria-label="New update"></i>` : ""}<em aria-hidden="true">⌃</em></button>
@@ -2649,7 +2665,7 @@ async function wizAct(act, b){
   if (act === "recheckinstall"){ location.reload(); return; }
   if (act === "cc") return checkClaudeCode();
   if (act === "cchere"){ if (ccHere && ccHere.err) ccHere = null; b.textContent = "Checking…"; return checkClaudeHere().then(() => { b.textContent = "Check again"; }); }
-  if (act === "perms"){ askAccess().then(() => checkClaudeCode()).catch(e => { b.textContent = accessFail(e); }); return; }
+  if (act === "perms"){ pressAccess(t => { b.textContent = t; }).then(() => checkClaudeCode()); return; }
   if (act === "term"){ // opens a terminal window so the command can be pasted; nothing is typed into it
     const cmd = isWin() ? 'start "" powershell' : OS === "linux" ? "x-terminal-emulator || gnome-terminal" : "/usr/bin/open -a Terminal";
     desk.childProcess.exec(cmd, {timeout:10000}).catch(() => {});
@@ -3010,7 +3026,7 @@ document.addEventListener("click", async ev => {
     if (act === "send") return sendToRun(key, drafts.get(key));
     if (act === "sendpicks") return sendToRun(key, b.dataset.msg, {chrome:OPEN_CHROME_ON_PICKS});
     if (act === "perms"){ // must be called straight from the click
-      askAccess().then(() => { chatError.delete(key); render(); }).catch(e => { chatError.set(key, accessFail(e)); render(); });
+      pressAccess(t => { chatError.set(key, t); render(); }).then(ok => { if (ok){ chatError.delete(key); render(); } });
       return;
     }
     if (act === "setup") return createFolder(b);
