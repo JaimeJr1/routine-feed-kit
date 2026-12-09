@@ -11,7 +11,8 @@ import cp from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const page = fs.readFileSync(path.join(here, "..", "routine-feed.html"), "utf8");
+// a Windows checkout may turn line endings into \r\n; the cutting below works on \n
+const page = fs.readFileSync(path.join(here, "..", "routine-feed.html"), "utf8").replace(/\r\n/g, "\n");
 const WIN = process.platform === "win32";
 
 const inst = /const cmd = isWin\(\) \? "([^"]*install\.ps1[^"]*)" : "([^"]*install\.sh[^"]*)";/.exec(page);
