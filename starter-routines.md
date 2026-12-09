@@ -120,7 +120,7 @@ LOOK AT: <<what they chose>>
 MY GOAL: <<goal, or "none">>
 
 STEPS
-1. With the Google Drive connector, read this week's result files in the "Worklaude" folder (the FINAL STEP gives its id; read only files named <routine>__<time>.json, not ones starting with "config__", "answers__", "reply__", "logcopy__" or "logedit__"). Summarize what my routines found and anything that failed.
+1. With the Google Drive connector, read this week's result files in the "Worklaude" folder (the FINAL STEP gives its id; read only files named <routine>__<time>.json, not ones starting with "config__", "answers__", "reply__", "logcopy__", "logedit__" or "applying__"). Summarize what my routines found and anything that failed.
 2. If chosen: with the Google Calendar connector, summarize how my week went (busy days, free time).
 3. If I have a goal: say in two lines how this week moved it forward, and suggest one concrete thing for next week.
 Keep it under 15 lines.

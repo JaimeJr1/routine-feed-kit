@@ -259,7 +259,7 @@ main{max-width:600px}
 #left:empty{display:none}
 #right{order:-1}
 #left{order:1}
-#streak:empty,#waiting:empty{display:none}
+#streak:empty,#waiting:empty,#updates:empty{display:none}
 main.in-detail #left,main.in-detail #right{display:none}
 .hero{flex-wrap:wrap;gap:14px;align-items:flex-start}
 .today{flex:none}
@@ -315,6 +315,10 @@ main.in-detail #left,main.in-detail #right{display:none}
   #left::-webkit-scrollbar,#right::-webkit-scrollbar{display:none}
   #left:empty{display:flex}
   main.in-detail #left,main.in-detail #right{display:flex}
+  main.side-updates #streak{display:none}
+  #updates .chat{padding:8px 14px 14px;border-radius:18px}
+  #updates .msgs{max-height:calc(100vh - 150px)}
+  #updates .bubble{max-width:94%;font-size:13.5px}
 }
 .qline{margin-top:8px;padding-left:12px;border-left:4px solid;border-image:linear-gradient(#ffcc00,#ff9500) 1}
 #welcome .qline .quote{font:italic 500 18px/1.38 "New York",Georgia,serif;color:var(--fg);opacity:1;margin:0!important}
@@ -328,6 +332,7 @@ main.in-detail #left,main.in-detail #right{display:none}
 .wacts{display:flex;gap:6px;flex-wrap:wrap;padding-left:35px}
 .fixbtn{font:600 12px var(--body);color:#b3170f;background:#fff;border:0;border-radius:999px;padding:6px 11px;cursor:pointer;text-decoration:none;white-space:nowrap}
 .fixbtn:disabled{opacity:.6;cursor:default}
+.claimnote{margin:-6px 0 8px 34px!important;color:var(--muted)}
 .wacts.dark{padding:0 0 4px 0}
 .wacts.dark .fixbtn{color:var(--accent);background:var(--chip)}
 .job.withfix{flex-wrap:wrap}
@@ -477,7 +482,7 @@ main.fold-streak .sk-head,main.fold-waiting .wtitle{font-size:inherit}
 
   <div class="foot"><span><span id="fresh">Not loaded yet</span><a id="qcredit" class="credit" href="https://zenquotes.io/" target="_blank" rel="noopener" hidden>Quotes by ZenQuotes</a></span><span class="footbtns"><button type="button" data-act="refresh">Refresh</button><button type="button" id="installbtn" hidden>Install as app</button><button type="button" id="managebtn" hidden>Manage routines</button></span></div>
  </div>
- <aside id="right" aria-label="Streak and what is waiting"><div id="streak"></div><div id="waiting"></div></aside>
+ <aside id="right" aria-label="Updates, streak and what is waiting"><div id="updates"></div><div id="streak"></div><div id="waiting"></div></aside>
 </main>
 
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
@@ -563,7 +568,7 @@ LOOK AT: <<what they chose>>
 MY GOAL: <<goal, or "none">>
 
 STEPS
-1. With the Google Drive connector, read this week's result files in the "Worklaude" folder (the FINAL STEP gives its id; read only files named <routine>__<time>.json, not ones starting with "config__", "answers__", "reply__", "logcopy__" or "logedit__"). Summarize what my routines found and anything that failed.
+1. With the Google Drive connector, read this week's result files in the "Worklaude" folder (the FINAL STEP gives its id; read only files named <routine>__<time>.json, not ones starting with "config__", "answers__", "reply__", "logcopy__", "logedit__" or "applying__"). Summarize what my routines found and anything that failed.
 2. If chosen: with the Google Calendar connector, summarize how my week went (busy days, free time).
 3. If I have a goal: say in two lines how this week moved it forward, and suggest one concrete thing for next week.
 Keep it under 15 lines.
@@ -635,7 +640,7 @@ function parseJsonText(s){
   }
   return null;
 }
-function keyOf(title){ const t = String(title||""); const i = t.indexOf("__"); return i > 0 && !t.startsWith("config__") && !t.startsWith("reply__") && !t.startsWith("answers__") && !t.startsWith("logcopy__") && !t.startsWith("logedit__") ? t.slice(0,i) : null; }
+function keyOf(title){ const t = String(title||""); const i = t.indexOf("__"); return i > 0 && !t.startsWith("config__") && !t.startsWith("reply__") && !t.startsWith("answers__") && !t.startsWith("logcopy__") && !t.startsWith("logedit__") && !t.startsWith("applying__") ? t.slice(0,i) : null; }
 function configKeyOf(title){ const m = /^config__([a-z0-9-]+)__/.exec(String(title||"")); return m ? m[1] : null; }
 function cleanConfig(c){
   if (!c || typeof c !== "object" || !/^[a-z0-9-]{1,30}$/.test(c.key||"")) return null;
@@ -1256,7 +1261,7 @@ function askedFor(id, sid){
 const doneFor = (id, items) => { const set = numsIn("applied", id); items.forEach(it => { if (DONE_STATUS.includes(it.status)) set.add(it.n); }); return set; };
 // Every job starts ticked, so Apply goes to all of them. Unticking one only leaves it out for now: no thumbs down, no
 // replacement, and it stays on the list to tick later. Kept per list on this computer.
-const tickable = (it, done, no, asked) => !done.has(it.n) && !no.has(it.n) && !asked.has(it.n) && it.status !== "skipped" && it.status !== "review";
+const tickable = (it, done, no, asked) => !done.has(it.n) && !no.has(it.n) && !asked.has(it.n) && it.status !== "skipped" && it.status !== "review" && !otherClaim(it);
 function toggleTick(id, n){
   const off = numsIn("untick", id);
   off.has(n) ? off.delete(n) : off.add(n);
@@ -1521,6 +1526,88 @@ async function claudeRun(file, text, o){
   if (o.chrome && (!res || !Array.isArray(res.jobs))) throw new Error("Claude didn't say how it went" + (r.code ? ` (exit ${r.code})` : "") + ". Check the tabs in Chrome");
   return {res, sid};
 }
+// --- one job, one computer ---------------------------------------------------------------------------------------
+// Apply on two computers at once could fill the same job twice. Before it starts, Apply here saves a claim for each job
+// in the feed folder (applying__<job>__<computer>__<os>__<state>__<time>.json) and leaves out jobs another computer has
+// claimed: "applying" (for 3 hours), "waiting" (it asked you something there; 7 days) or "filled" (30 days). A claim is
+// dropped when its job fails, is skipped or you press Don't submit. If Drive doesn't answer, Apply goes ahead anyway.
+const CLAIM_FOR = {applying: 3*36e5, waiting: 7*864e5, filled: 30*864e5};
+const CLAIM_STATE = {review:"filled", submitted:"filled", filled:"filled", question:"waiting"};
+const CLAIM_RE = /^applying__([0-9a-f]{16})__([0-9a-f]{8})__(mac|win|linux)__(applying|waiting|filled)__/;
+let claimFiles = []; // from the feed folder's list: {id, h, cid, os, state, at}
+const dropped = new Set(); // claim files trashed from here
+function computerId(){ let c = lsGet("computerId"); if (!/^[0-9a-f]{8}$/.test(c || "")){ c = uuid().replace(/-/g, "").slice(0, 8); lsSet("computerId", c); } return c; }
+const myOs = () => isWin() ? "win" : OS === "darwin" ? "mac" : "linux";
+function jobHash(it){ // 16 hex characters for a job, the same on every computer
+  const s = jobKey(it); let a = 0x811c9dc5, b = 0x9e3779b9;
+  for (let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); }
+  return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
+}
+function claimsFrom(list){
+  return list.map(f => { const m = CLAIM_RE.exec(String(f.title || "")); return m && !dropped.has(f.id) ? {id:f.id, h:m[1], cid:m[2], os:m[3], state:m[4], at:Date.parse(f.createdTime) || 0} : null; }).filter(Boolean);
+}
+const liveClaim = c => Date.now() - c.at < CLAIM_FOR[c.state];
+function otherClaim(it){ const h = jobHash(it), me = computerId(); return claimFiles.find(c => c.h === h && c.cid !== me && liveClaim(c)) || null; }
+function claimWhere(c){ const name = {mac:"Mac", win:"Windows PC", linux:"Linux computer"}[c.os]; return c.os === myOs() ? `your other ${name}` : `your ${name}`; }
+const claimTag = c => `${{applying:"Applying", waiting:"Waiting", filled:"Filled"}[c.state]} on ${claimWhere(c)}`;
+const claimWhy = c => c.state === "applying" ? "Claude is applying to it there now, so Apply leaves it out here."
+  : c.state === "waiting" ? "Claude asked you something about it there. Answer it on that computer." : "Claude filled it in Chrome there. Check it and submit it on that computer.";
+function myClaims(){ try { const o = JSON.parse(lsGet("myclaims") || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } }
+function saveMyClaims(o){ for (const [h, c] of Object.entries(o)) if (!c || Date.now() - c.at > 31*864e5) delete o[h]; lsSet("myclaims", Object.keys(o).length ? JSON.stringify(o) : null); }
+function dropClaim(c){ if (!c || !mcp || dropped.has(c.id)) return; dropped.add(c.id); const o = myClaims(); for (const [h, x] of Object.entries(o)) if (x && x.id === c.id){ delete o[h]; saveMyClaims(o); } claimFiles = claimFiles.filter(x => x.id !== c.id); mcp.callTool(DRIVE, "trash_file", {fileId:c.id}).catch(() => {}); }
+async function newClaim(it, state){
+  const at = new Date().toISOString(), h = jobHash(it);
+  const res = await mcp.callTool(DRIVE, "create_file", {title:`applying__${h}__${computerId()}__${myOs()}__${state}__${at.replace(/[:.]/g, "-")}.json`, parentId:folderId, contentMimeType:"application/json", disableConversionToGoogleType:true,
+    textContent:JSON.stringify({kind:"Worklaude apply claim", about:"Worklaude on one of your computers is applying to this job, so your other computers leave it out.", company:it.company, role:it.role || "", computer:FILL_OS(), state, at})});
+  const p = res && res.payload;
+  if (!p || !p.id) throw new Error("Google Drive didn't save it");
+  const c = {id:p.id, h, cid:computerId(), os:myOs(), state, at:Date.parse(p.createdTime) || Date.now()}, o = myClaims();
+  o[h] = {id:c.id, state, at:c.at}; saveMyClaims(o);
+  return c;
+}
+async function listClaims(){
+  const r = await mcp.callTool(DRIVE, "search_files", {query:`parentId = '${folderId}' and title contains 'applying__' and trashed = false`, excludeContentSnippets:true, pageSize:100}, {cache:false});
+  return claimsFrom((r && r.payload && r.payload.files) || []);
+}
+// Before Apply here: {taken: jobs another computer has, mine: job number -> {it, c} claimed here}. null: Drive didn't answer.
+async function claimJobs(jobs){
+  if (!folderId || !mcp || !jobs.length) return null;
+  try {
+    const me = computerId(), before = await listClaims(), theirs = (list, it) => list.find(c => c.h === jobHash(it) && c.cid !== me && liveClaim(c));
+    const taken = jobs.filter(it => theirs(before, it)).map(it => ({it, c: theirs(before, it)})), free = jobs.filter(it => !theirs(before, it));
+    const mine = new Map();
+    await Promise.allSettled(free.map(async it => { mine.set(it.n, {it, c: await newClaim(it, "applying")}); }));
+    before.filter(c => c.cid === me && free.some(it => jobHash(it) === c.h) && ![...mine.values()].some(m => m.c.id === c.id)).forEach(dropClaim); // this computer's older claims for them
+    const now = await listClaims(); // two computers pressed Apply at the same moment: the earlier claim keeps the job
+    for (const [n, m] of [...mine]){
+      const at = (now.find(x => x.id === m.c.id) || m.c).at; // Drive's time, like the others'
+      const rival = now.find(x => x.h === m.c.h && x.cid !== me && liveClaim(x) && (x.at < at || (x.at === at && x.cid < me)));
+      if (rival){ dropClaim(m.c); mine.delete(n); taken.push({it: m.it, c: rival}); }
+    }
+    claimFiles = now.filter(c => !dropped.has(c.id));
+    return {taken, mine};
+  } catch { return null; }
+}
+// After Apply here: jobs filled or waiting on you keep a claim; the rest are dropped. A job Claude didn't report on after
+// it got to the form keeps its "applying" claim, which runs out by itself.
+function settleClaims(mine, final, reached){
+  for (const {it, c} of mine.values()){
+    const state = CLAIM_STATE[final.get(it.n)];
+    if (!state){ if (final.has(it.n) || !reached.has(it.n)) dropClaim(c); continue; }
+    newClaim(it, state).then(() => dropClaim(c), () => {}); // the "applying" one runs out by itself if Drive didn't answer
+  }
+}
+function releaseClaim(it){ // "Don't submit": your other computers may apply to it again
+  const o = myClaims(), h = jobHash(it), c = o[h];
+  if (!c) return;
+  dropClaim({id:c.id});
+}
+function onClaimFiles(list){ // every time the feed folder is listed
+  claimFiles = claimsFrom(list);
+  const me = computerId();
+  for (const c of claimFiles) // this computer's claims that ran out, or that a closed window left "applying"; anyone's after a month
+    if ((c.cid === me && (!liveClaim(c) || (c.state === "applying" && !filling.size))) || Date.now() - c.at > 31*864e5) dropClaim(c);
+}
 // Applying on this computer (see fillsHere). One at a time: it drives this computer's Chrome.
 // 1. Claude reads each posting and form, tailors the resume and drafts every answer, in packets/<job>/ in .worklaude.
 // 2. Chrome turns the resume and cover letter into PDFs. 3. Claude fills each form and leaves it open in its Chrome tab.
@@ -1603,15 +1690,20 @@ async function fillHere(v, jobs, extra){
   if (!jobs.length || filling.size || !canChat()) return false;
   filling.set(id, jobs.map(it => it.n)); fillingKey = key; fillPhase = "prep"; chatError.delete(key); render();
   const st = fillState(id), answered = numsIn("answered", id), lines = [];
-  const put = (it, s) => { st[it.n] = {...s, at: Date.now()}; if (s.status === "question") answered.delete(it.n); lsSet("fill:" + id, JSON.stringify(st)); saveNums("answered", id, answered); lines.push(fillLine(it, s)); };
-  let ok = false;
+  const final = new Map(), reached = new Set(); // job number -> how it ended; jobs that got to the fill step
+  const put = (it, s) => { final.set(it.n, s.status); st[it.n] = {...s, at: Date.now()}; if (s.status === "question") answered.delete(it.n); lsSet("fill:" + id, JSON.stringify(st)); saveNums("answered", id, answered); lines.push(fillLine(it, s)); };
+  let ok = false, cl = null;
   try {
     if (!(await hasChrome())){ chromeHere = {err:"nochrome"}; throw new Error("Chrome isn't set up on this computer yet. The steps are at the top of Today"); }
     const cv = await cvHere(), mode = resumeMode();
     if (!cv || !mode){ chromeHere = null; checkChromeHere(); throw new Error(`${cv ? "Check the copy of your CV" : "Pick your CV"} first. The step is at the top of Today`); }
     const {dir, sep} = await workDir(), profile = await loadProfile(), docs = await docsHere();
-    const todo = jobs.filter(it => !inLog(it));
+    const fresh = jobs.filter(it => !inLog(it));
     for (const it of jobs.filter(it => inLog(it))) put(it, {status:"skipped", note:"It's already in your application log."});
+    cl = await claimJobs(fresh);
+    const todo = cl ? fresh.filter(it => cl.mine.has(it.n) || !cl.taken.some(t => t.it === it)) : fresh;
+    if (cl) for (const t of cl.taken) lines.push(`${t.it.n}. ${t.it.company}: left out. ${claimWhere(t.c).replace(/^./, ch => ch.toUpperCase())} ${t.c.state === "applying" ? "is applying to it now" : t.c.state === "waiting" ? "has a question about it for you" : "already filled it in"}.`);
+    filling.set(id, todo.map(it => it.n)); render();
     const slugs = new Map(todo.map(it => [it.n, packetSlug(it)]));
     if (todo.length){
       const p1 = await claudeRun("prepare.md", prepBrief(todo, slugs, extra, cv, profile, mode, docs), {chrome:true, edit:"./packets/**"});
@@ -1634,7 +1726,7 @@ async function fillHere(v, jobs, extra){
         go.push({it, x, rel, pdir, resume, cover, note});
       }
       if (go.length){
-        fillPhase = "fill"; render();
+        fillPhase = "fill"; go.forEach(g => reached.add(g.it.n)); render();
         const p2 = await claudeRun("fill.md", fillBrief(go, docs, dir, sep), {chrome:true, edit:"./packets/**", sess:p1.sid});
         for (const g of go){
           const x = p2.res.jobs.find(y => Number(y && y.n) === g.it.n);
@@ -1656,7 +1748,7 @@ async function fillHere(v, jobs, extra){
   } catch (e){
     fillError(e, key);
     if (lines.length) addFillMsg(key, lines.join("\n\n"));
-  } finally { filling.delete(id); fillingKey = null; fillPhase = ""; render(); checkAccess(); }
+  } finally { filling.delete(id); fillingKey = null; fillPhase = ""; if (cl) settleClaims(cl.mine, final, reached); render(); checkAccess(); }
   return ok;
 }
 function settleJob(id, n, how){ // "Don't submit", or "I submitted it"
@@ -1664,7 +1756,7 @@ function settleJob(id, n, how){ // "Don't submit", or "I submitted it"
   if (!it || !s) return;
   st[n] = {...s, status: how, note: how === "skipped" ? "You chose not to submit it." : "", at: Date.now()}; lsSet("fill:" + id, JSON.stringify(st));
   logQueue = logQueue.then(waitLog).then(() => fixForm(it.company, it.url || s.form, how)).catch(() => {});
-  if (how === "submitted") packetToDrive(it, s);
+  if (how === "submitted") packetToDrive(it, s); else releaseClaim(it);
   addFillMsg(fillKey(v), fillLine(it, st[n])); render();
 }
 function openFillFile(id, n, what, b){
@@ -1705,6 +1797,19 @@ function pollSoon(){ // a run can reply several times: check every 10 s for two 
 const chatMin = () => lsGet("chatMin") === "1";
 function newestReply(sid){ const r = thread(sid).filter(m => !m.me); return r.length ? r[r.length-1].t : 0; }
 const unread = sid => newestReply(sid) > Number(lsGet("read:" + sid) || 0);
+// On wide windows a screen's Updates go in the right-hand column, in place of the streak; narrower, they stay under the list.
+const WIDE = window.matchMedia ? window.matchMedia("(min-width:960px)") : null;
+if (WIDE && WIDE.addEventListener) WIDE.addEventListener("change", () => render());
+let sideChat = ""; // the open screen's Updates, when they go in the column
+function drawSide(html){
+  const box = $("updates");
+  document.querySelector("main").classList.toggle("side-updates", !!html);
+  if (drawn.get(box) === html) return;
+  const old = box.querySelector(".msgs"), atEnd = !old || old.scrollHeight - old.scrollTop - old.clientHeight < 30, top = old ? old.scrollTop : 0;
+  setHtml(box, html);
+  const m = box.querySelector(".msgs"); if (m) m.scrollTop = atEnd ? m.scrollHeight : top;
+  popNewBubbles();
+}
 function chatHtml(sid){ // no chat box: only what the run said back after a button press, read-only
   if (!canChat()) return "";
   const list = thread(sid), last = list[list.length-1];
@@ -1748,7 +1853,7 @@ const pop = el => anim(el, [{transform:"scale(.6)"}, {transform:"scale(1.14)", o
 let seenBubbles = null; // bubbles already on screen; null right after a screen opens, so old messages don't animate
 function popNewBubbles(){
   const now = new Set();
-  for (const b of document.querySelectorAll("#detail .bubble")){
+  for (const b of document.querySelectorAll("#detail .bubble, #updates .bubble")){
     const id = b.dataset.id; now.add(id);
     if (seenBubbles && !seenBubbles.has(id)) anim(b, [{opacity:0, transform:"translateY(10px) scale(.94)"}, {opacity:1, transform:"none"}], 340);
   }
@@ -1767,9 +1872,9 @@ function drawDetail(html){
   if (drawn.get($("detail")) === html) return;
   const a = document.activeElement, sid = a && a.dataset ? a.dataset.draft : null;
   const from = sid ? a.selectionStart : 0, to = sid ? a.selectionEnd : 0;
-  const old = $("msgs"), atEnd = !old || old.scrollHeight - old.scrollTop - old.clientHeight < 30, top = old ? old.scrollTop : 0;
+  const old = $("detail").querySelector(".msgs"), atEnd = !old || old.scrollHeight - old.scrollTop - old.clientHeight < 30, top = old ? old.scrollTop : 0;
   setHtml($("detail"), html);
-  const m = $("msgs"); if (m) m.scrollTop = atEnd ? m.scrollHeight : top;
+  const m = $("detail").querySelector(".msgs"); if (m) m.scrollTop = atEnd ? m.scrollHeight : top;
   popNewBubbles();
   if (!sid) return;
   const n = document.querySelector(`[data-draft="${sid}"]`);
@@ -2419,7 +2524,7 @@ function render(){
   const mode = setupMode();
   renderSetup(mode);
   if (mode === "wizard"){
-    current = null; statsView = null; showScreen(false);
+    current = null; statsView = null; showScreen(false); drawSide("");
     ring(0,0,false);
     $("summary").textContent = "Let's set up your feed.";
     $("summary").hidden = false;
@@ -2465,8 +2570,10 @@ function render(){
   const shown = !stats && current && today.find(x => x.r.key === current);
   if (!shown) current = null;
   showScreen(stats || !!shown);
-  if (stats) drawDetail(statsHtml());
-  else if (shown) drawDetail(detailHtml(shown));
+  sideChat = "";
+  const page = stats ? statsHtml() : shown ? detailHtml(shown) : null; // sets sideChat
+  drawSide(sideChat); // first, so its old messages count as seen
+  if (page !== null) drawDetail(page);
   if (!today.length){
     setHtml($("feed"), lastFetch ? `<div class="note"><p>${files.length ? "Nothing has reported yet today." : "No results yet. Each routine appears here after its next run."} Upcoming runs are listed below.</p></div>` : "");
   } else {
@@ -3342,9 +3449,10 @@ function rowHtml(x){
 }
 function jobRow(v, it, done, no, asked, w){
   const id = v.listId;
-  const now = (filling.get(id) || []).includes(it.n) ? PHASE_TAG[fillPhase] || "Applying" : "";
+  const now = (filling.get(id) || []).includes(it.n) ? PHASE_TAG[fillPhase] || "Applying" : "", other = !done.has(it.n) && it.status !== "review" ? otherClaim(it) : null;
   const tag = done.has(it.n) ? ` <span class="applied">${it.status === "filled" && !numsIn("applied", id).has(it.n) ? "Filled · press Submit" : "Applied"}</span>`
     : now ? ` <span class="asked">${now}</span>` : it.status === "review" ? ` <span class="asked">Filled · check in Chrome</span>`
+    : other ? ` <span class="asked" title="${esc(claimWhy(other))}">${esc(claimTag(other))}</span>`
     : asked.has(it.n) ? ` <span class="asked">${!fillsHere(v.r) && v.r.action === "cover_letters" ? "Drafting letter" : "Applying"}</span>` : it.status === "skipped" ? ` <span class="asked" style="color:var(--faint)">Skipped</span>`
     : w && !w.known.includes(it.key) ? ` <span class="newtag">New</span>` : "";
   const body = `<span class="txt"><span class="pt">${esc(it.company)}${tag}</span><span class="pm">${esc([it.role, it.location].filter(Boolean).join(" · "))}</span>${it.fit || it.note ? `<span class="pf" title="${esc([it.fit, it.note].filter(Boolean).join(" · "))}">${esc(it.fit || it.note)}</span>` : ""}</span>`;
@@ -3352,7 +3460,7 @@ function jobRow(v, it, done, no, asked, w){
   const mark = done.has(it.n) ? (mine ? `<button type="button" class="tickdone" data-act="unapply" data-key="${esc(id)}" data-n="${it.n}" data-sid="${v.sid || ""}" aria-label="Applied to ${esc(it.company)}. Tap to undo">✓</button>` : `<span class="tickdone" aria-hidden="true">✓</span>`) : "";
   const pick = tickable(it, done, no, asked) ? `<input type="checkbox" data-act="tick" data-key="${esc(id)}" data-n="${it.n}" ${numsIn("untick", id).has(it.n) ? "" : "checked"} aria-label="${!fillsHere(v.r) && v.r.action === "cover_letters" ? "Draft a cover letter for" : "Apply to"} ${esc(it.company)}">` : done.has(it.n) ? "" : `<span class="tickpad" aria-hidden="true"></span>`;
   const nope = done.has(it.n) || asked.has(it.n) || it.status === "review" ? "" : `<button type="button" class="nope${no.has(it.n) ? " on" : ""}" data-act="nope" data-key="${esc(id)}" data-n="${it.n}" aria-pressed="${no.has(it.n)}" aria-label="${no.has(it.n) ? "Undo thumbs down on" : "Thumbs down"} ${esc(it.company)}">${THUMB_DOWN}</button>`;
-  let ask = "";
+  let ask = other && !no.has(it.n) ? `<p class="sm claimnote">${esc(claimWhy(other))}</p>` : "";
   if (it.status === "review" && !done.has(it.n)){ // filled in Chrome, never submitted: you check the form and press Submit there
     const s = fillState(id)[it.n] || {}, k = esc(id), n = it.n, wrote = s.written || [];
     ask = `<div class="ask review"><p class="q">Filled in Chrome. Check it, then press Submit on the form yourself</p>
@@ -3453,8 +3561,9 @@ function detailHtml(x){
     : status === "missed"
     ? "It was due earlier today. If it runs on your computer, the computer may have been asleep; it usually catches up when it wakes."
     : v.ok ? String(v.e.details || "") : "";
-  const dock = picksHtml(v) + (v.sid || (fillsHere(r) && (fillMsgs(v.listId).length || filling.has(v.listId) || chatError.has(v.listId))) ? chatHtml(fillKey(v))
-    : `${r.cta && status === "worked" ? claudeLink(r.cta.url, esc(r.cta.label), "cta wide") : ""}`);
+  const chat = v.sid || (fillsHere(r) && (fillMsgs(v.listId).length || filling.has(v.listId) || chatError.has(v.listId))) ? chatHtml(fillKey(v)) : null;
+  sideChat = chat && WIDE && WIDE.matches ? chat : "";
+  const dock = picksHtml(v) + (chat !== null ? (sideChat ? "" : chat) : `${r.cta && status === "worked" ? claudeLink(r.cta.url, esc(r.cta.label), "cta wide") : ""}`);
   return `<div class="nav"><button type="button" class="textbtn back" data-act="back">‹ Today</button><span class="navr"><button type="button" class="textbtn" data-act="refresh">${refreshing ? "Refreshing…" : "Refresh"}</button><button type="button" class="textbtn more-btn" data-act="menu" aria-label="More" aria-expanded="${menuOpen}">•••</button></span></div>
     ${menuOpen ? menuHtml(v) : ""}
     <div><h2 class="title">${esc(r.name)}</h2><p class="sm">${v.when ? esc(v.when) : ""}${status === "failed" || status === "missed" || status === "running" ? ` · <span class="st ${status}">${STATUS_LABEL[status]}</span>` : ""}</p></div>
@@ -3613,9 +3722,9 @@ document.addEventListener("click", async ev => {
     if (act === "selfsubmit") return settleJob(key, Number(b.dataset.n), "submitted");
     if (act === "openfile") return openFillFile(key, Number(b.dataset.n), b.dataset.what, b);
     if (act === "chatmin"){
-      const was = document.querySelector("#detail .chat"), from = was ? was.offsetHeight : 0;
+      const was = document.querySelector("#detail .chat, #updates .chat"), from = was ? was.offsetHeight : 0;
       lsSet("chatMin", chatMin() ? null : "1"); seenBubbles = null; render();
-      const now = document.querySelector("#detail .chat");
+      const now = document.querySelector("#detail .chat, #updates .chat");
       if (now && from) anim(now, [{height:from + "px"}, {height:now.offsetHeight + "px"}], 320);
       return;
     }
@@ -3806,6 +3915,7 @@ function onList(result){
   onAnswerFiles(list.filter(f => String(f.title || "").startsWith("answers__")).sort(byNew));
   replyFiles = list.filter(f => replySidOf(f.title)).sort(byNew);
   onLogFiles(list);
+  onClaimFiles(list);
   for (const f of replyFiles) if (loadChat(replySidOf(f.title)).length) readEntry(f);
   lastFetch = (result.cache && result.cache.storedAt) || Date.now();
   clearProblem();
