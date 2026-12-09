@@ -76,7 +76,7 @@ const src = [
   'let OS = "darwin";',
   piece("const CLAUDE_PATHS = "), piece("const CLAUDE_PATHS_WIN = "), piece("const isWin = "),
   piece("async function findClaude(){"), piece("const WIN_CMD_MAX = "), piece("const tooLongForWin = "),
-  piece("function remoteTrigger(bin, args){"), piece("function runClaude(bin, args, opts){"),
+  piece("function remoteTrigger(bin, args){"), piece("function runClaude(bin, args, opts, ms = 90000){"),
   piece("const CURL = "), piece("async function fetchLogo(domain){"),
   piece("const RUN_RE = "), piece("function runForFile(runs, f){"), piece("const CHROME_KEY = "), piece("const WIN_HAS_CHROME = "),
   piece("function parseCsv(text){"), piece("function csvGrid(text){"), piece("const csvCell = "), piece("function editText(text, match, change){"),
