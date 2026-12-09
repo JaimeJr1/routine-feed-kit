@@ -166,7 +166,8 @@ if (WIN){
   await check("The sign-in command is valid PowerShell", async () => {
     const t = /const cmd = isWin\(\) \? `([^`]*auth login[^`]*)`/.exec(page);
     must(t, "sign-in command not found in the page");
-    const line = t[1].replace("${cc.bin}", bin);
+    const line = t[1].replace(/\$\{(?:cc\.)?bin\}/, bin);
+    must(!line.includes("${"), "the sign-in command has a placeholder this check doesn't fill: " + t[1]);
     const f = path.join(tmp, "signin.ps1"); fs.writeFileSync(f, line);
     const r = cp.spawnSync("powershell", ["-NoProfile", "-Command",
       `$e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile('${f}', [ref]$null, [ref]$e); $e.Count`], {encoding: "utf8"});
