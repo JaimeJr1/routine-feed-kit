@@ -167,6 +167,7 @@ main.in-detail .center-col>:not(#detail):not(#notice):not(#access){display:none}
 .job>a,.job>div{display:flex;gap:10px;align-items:center;flex:1;min-width:0;color:var(--fg);text-decoration:none}
 .job input{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;margin:0;border:1.5px solid var(--faint);border-radius:50%;display:grid;place-content:center;cursor:pointer}
 .job input:checked{background:var(--accent);border-color:var(--accent)}
+.job .tickpad{flex:none;width:22px}
 .job .nope{flex:none;width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--faint);display:grid;place-content:center;cursor:pointer;padding:0;transition:transform .16s cubic-bezier(.32,.72,0,1),background-color .2s,color .2s}
 .job .nope svg{width:17px;height:17px}
 .job .nope:active{transform:scale(.88)}
@@ -1028,6 +1029,19 @@ function askedFor(id, sid){
   return set;
 }
 const doneFor = (id, items) => { const set = numsIn("applied", id); items.forEach(it => { if (DONE_STATUS.includes(it.status)) set.add(it.n); }); return set; };
+// Every job starts ticked, so Apply goes to all of them. Unticking one only leaves it out for now: no thumbs down, no
+// replacement, and it stays on the list to tick later. Kept per list on this computer.
+const tickable = (it, done, no, asked) => !done.has(it.n) && !no.has(it.n) && !asked.has(it.n) && it.status !== "skipped";
+function toggleTick(id, n){
+  const off = numsIn("untick", id);
+  off.has(n) ? off.delete(n) : off.add(n);
+  saveNums("untick", id, off); render();
+}
+function tickAll(v, on){
+  const done = doneFor(v.listId, v.items), no = numsIn("nope", v.listId), asked = askedFor(v.listId, v.sid);
+  saveNums("untick", v.listId, on ? new Set() : new Set(v.items.filter(it => tickable(it, done, no, asked)).map(it => it.n)));
+  render();
+}
 function toggleNope(id, n){
   const no = numsIn("nope", id);
   no.has(n) ? no.delete(n) : no.add(n);
@@ -1051,9 +1065,9 @@ async function logDislikes(jobs, why){ // kept next to the log so future shortli
 function swapWait(id){ try { const w = JSON.parse(lsGet("swapwait:" + id) || "null"); return w && Array.isArray(w.known) ? w : null; } catch { return null; } }
 // What is left to send: jobs to apply to, and thumbs-down jobs not yet replaced
 function planOf(v){
-  const id = v.listId, done = doneFor(id, v.items), no = numsIn("nope", id), asked = askedFor(id, v.sid), noTold = numsIn("nopetold", id);
+  const id = v.listId, done = doneFor(id, v.items), no = numsIn("nope", id), asked = askedFor(id, v.sid), noTold = numsIn("nopetold", id), off = numsIn("untick", id);
   return {
-    go: v.items.filter(it => !done.has(it.n) && !no.has(it.n) && !asked.has(it.n) && it.status !== "skipped"),
+    go: v.items.filter(it => tickable(it, done, no, asked) && !off.has(it.n)),
     swap: v.items.filter(it => no.has(it.n) && !noTold.has(it.n) && !done.has(it.n) && !asked.has(it.n))
   };
 }
@@ -2781,6 +2795,7 @@ function jobRow(v, it, done, no, asked, w){
   const body = `<span class="txt"><span class="pt">${esc(it.company)}${tag}</span><span class="pm">${esc([it.role, it.location].filter(Boolean).join(" · "))}</span>${it.fit || it.note ? `<span class="pf" title="${esc([it.fit, it.note].filter(Boolean).join(" · "))}">${esc(it.fit || it.note)}</span>` : ""}</span>`;
   const mine = numsIn("applied", id).has(it.n);
   const mark = done.has(it.n) ? (mine ? `<button type="button" class="tickdone" data-act="unapply" data-key="${esc(id)}" data-n="${it.n}" data-sid="${v.sid || ""}" aria-label="Applied to ${esc(it.company)}. Tap to undo">✓</button>` : `<span class="tickdone" aria-hidden="true">✓</span>`) : "";
+  const pick = tickable(it, done, no, asked) ? `<input type="checkbox" data-act="tick" data-key="${esc(id)}" data-n="${it.n}" ${numsIn("untick", id).has(it.n) ? "" : "checked"} aria-label="${v.r.action === "cover_letters" ? "Draft a cover letter for" : "Apply to"} ${esc(it.company)}">` : done.has(it.n) ? "" : `<span class="tickpad" aria-hidden="true"></span>`;
   const nope = done.has(it.n) || asked.has(it.n) ? "" : `<button type="button" class="nope${no.has(it.n) ? " on" : ""}" data-act="nope" data-key="${esc(id)}" data-n="${it.n}" aria-pressed="${no.has(it.n)}" aria-label="${no.has(it.n) ? "Undo thumbs down on" : "Thumbs down"} ${esc(it.company)}">${THUMB_DOWN}</button>`;
   let ask = "";
   if (it.question && !done.has(it.n) && !no.has(it.n)){ // the run needs one thing for this job; the answer is saved so it's never asked again
@@ -2790,7 +2805,7 @@ function jobRow(v, it, done, no, asked, w){
       ? `<textarea data-draft="${esc(dk)}" maxlength="600" placeholder="Type it once; it's saved for next time" aria-label="${esc(it.question)} (for ${esc(it.company)})">${esc(drafts.get(dk) || "")}</textarea>${known ? `<p class="sm">Filled in from your saved answers.</p>` : ""}<button type="button" class="btn" data-act="answer" data-key="${esc(id)}" data-n="${it.n}" ${busy ? "disabled" : ""}>${busy ? "Sending…" : "Send"}</button>`
       : `<p class="sm">Open the installed Worklaude app to answer it.</p>`}</div>`;
   }
-  return `<div class="job${no.has(it.n) && !done.has(it.n) ? " noped" : ""}">${mark}
+  return `<div class="job${no.has(it.n) && !done.has(it.n) ? " noped" : ""}">${mark}${pick}
       ${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">${body}<em class="chev" aria-hidden="true">›</em></a>` : `<div>${body}</div>`}${nope}</div>${ask}`;
 }
 function jobsHtml(v){
@@ -2816,6 +2831,8 @@ function picksHtml(v){
   const left = v.items.filter(it => !done.has(it.n)).map(it => it.n);
   if (!left.length) return `<p class="sm center">All ${total} marked applied ✓</p>${logHtml(v)}`;
   const plan = planOf(v), busy = !!v.sid && sending.has(v.sid), g = plan.go.length, k = plan.swap.length;
+  const no = numsIn("nope", id), asked = askedFor(id, v.sid), open = v.items.filter(it => tickable(it, done, no, asked)).length, unticked = open - g;
+  const tickBtn = open > 1 && !busy ? `<p class="sm center"><button type="button" class="foldbtn" data-act="tickall" data-key="${esc(id)}" data-on="${unticked ? 1 : 0}">${unticked ? "Tick all" : "Untick all"}</button>${unticked ? ` · ${unticked} unticked stay${unticked === 1 ? "s" : ""} here for later` : ""}</p>` : "";
   const letters = v.r.action === "cover_letters", doG = letters ? `Draft ${g} cover letter${g === 1 ? "" : "s"}` : `Apply to ${g}`;
   const label = g && k ? `${doG} · find ${k} more` : g ? doG : `Find ${k} other job${k === 1 ? "" : "s"}`;
   let send = "";
@@ -2831,7 +2848,8 @@ function picksHtml(v){
       send = `<div class="pickbar"><input readonly id="picktext-${esc(id)}" value="${esc(msg)}">${web ? claudeLink(web, v.runUrl ? "Copy &amp; open run" : "Copy &amp; open routine", "cta", "", ` data-copy="${esc(msg)}" data-file="${esc(id)}"`) : ""}</div>
         <p class="sm center">${v.runUrl ? "Paste it into the run to send it." : "Paste it into the routine's newest run to send it."}</p>`;
     }
-  } else send = `<p class="sm center">Sent ✓ Claude is on it.</p>`;
+  } else send = open ? `<p class="sm center">Tick the jobs you want, then press Apply.</p>` : `<p class="sm center">Sent ✓ Claude is on it.</p>`;
+  send = tickBtn + send;
   return `${send}
     <div class="pair"><button type="button" class="btn" data-act="appliedall" data-key="${esc(id)}" data-sid="${v.sid || ""}" data-nums="${left.join(",")}">${confirmAll === id ? `Tap again: mark ${left.length} applied` : "Applied to all"}</button></div>${logHtml(v)}`;
 }
@@ -3013,6 +3031,8 @@ document.addEventListener("click", async ev => {
     if (act === "menu"){ menuOpen = !menuOpen; render(); if (menuOpen) anim(document.querySelector("#detail .menu"), [{opacity:0, transform:"translateY(-8px) scale(.97)"}, {opacity:1, transform:"none"}], 240); return; }
     if (act === "showall"){ showAll.add(key); render(); return; }
     if (act === "nope") return toggleNope(key, Number(b.dataset.n));
+    if (act === "tick") return toggleTick(key, Number(b.dataset.n));
+    if (act === "tickall"){ const v = lastView && lastView.listId === key ? lastView : null; if (v) tickAll(v, b.dataset.on === "1"); return; }
     if (act === "sendplan") return sendPlan(key);
     if (act === "whychip"){ const cur = whyOf(key), w = b.dataset.v; drafts.set("why:" + key, (cur.includes(w) ? cur.filter(x => x !== w) : cur.concat(w)).join(", ")); render(); return; }
     if (act === "answer") return answerJob(key, Number(b.dataset.n));
