@@ -747,14 +747,36 @@ async function checkAccess(){
     loadOutreach();
     loadQuote().then(render);
     findRuns();
+    checkClaudeHere();
   }
   if (changed) render();
 }
+// Setup checks Claude Code on the computer it runs on. On every other computer with the app (a second laptop, say)
+// Apply, Run it now and sending picks need Claude Code there too, so check it here and show the same steps on Today.
+let ccHere = null; // null (not checked) | "busy" | "ok" | {err:"missing"|"signin", bin?, api?}
+async function checkClaudeHere(){
+  if (!canChat() || access !== "granted" || ccHere === "busy" || ccHere === "ok") return;
+  const before = JSON.stringify(ccHere);
+  ccHere = "busy";
+  let next = null;
+  try {
+    const bin = await findClaude();
+    const r = await runClaude(bin, ["auth", "status"]);
+    let st = null; try { st = JSON.parse(String(r.out).trim()); } catch {}
+    next = !st || !st.loggedIn || (st.authMethod && st.authMethod !== "claude.ai") ? {err:"signin", bin, api: !!(st && st.loggedIn)} : "ok";
+  } catch (e){ next = noAccess(e) || /^ENOTSUP\b/.test(String(e && e.message)) ? null : /isn't installed/.test(String(e && e.message)) ? {err:"missing"} : null; }
+  ccHere = next;
+  if (next === "ok") findRuns(); // run links that couldn't be looked up before
+  if (JSON.stringify(next) !== before) render();
+}
 function renderAccess(){
   // the setup steps ask for full access themselves, with their own button
-  const box = $("access"), need = canChat() && (access === "prompt" || access === "denied") && setupMode() !== "wizard";
-  box.hidden = !need;
-  setHtml(box, need ? `<div class="note"><p><b>Messaging is off.</b> Turn on full access from ${WHERE_PERMS()}. It lets the page run programs and change files on this computer.</p>${PERMS_BTN}</div>` : "");
+  const box = $("access"), today = canChat() && setupMode() !== "wizard", need = today && (access === "prompt" || access === "denied");
+  const cc = today && !need && access === "granted" && ccHere && ccHere.err ? ccHere : null;
+  box.hidden = !need && !cc;
+  setHtml(box, need ? `<div class="note"><p><b>Messaging is off.</b> Turn on full access from ${WHERE_PERMS()}. It lets the page run programs and change files on this computer.</p>${PERMS_BTN}</div>`
+    : cc ? `<div class="note"><p><b>Set up Claude Code on this computer.</b> Apply, Run it now and sending your picks use it. It's the same Claude account, nothing new to pay for.</p>
+      ${ccSteps(cc.err, cc.bin, cc.api)}<div class="links"><button type="button" class="btn primary" data-wiz="cchere">Check again</button></div></div>` : "");
 }
 window.addEventListener("focus", () => checkAccess());
 const PERMS_FAIL = "Couldn't open Permissions. Close Worklaude, open it again and press this again.";
@@ -911,7 +933,8 @@ async function sendToRun(sid, text, opts){
     pollSoon();
   } catch (e){
     const raw = String(e && e.message || e);
-    chatError.set(sid, noAccess(e) ? NO_ACCESS : /^ENOTSUP\b/.test(raw) ? WINDOW_HIDDEN : "Not sent: " + raw.slice(0, 180));
+    if (/isn't installed/.test(raw)) ccHere = {err:"missing"};
+    chatError.set(sid, noAccess(e) ? NO_ACCESS : /^ENOTSUP\b/.test(raw) ? WINDOW_HIDDEN : /isn't installed/.test(raw) ? "Not sent: Claude Code isn't set up on this computer yet. The steps are at the top of Today." : "Not sent: " + raw.slice(0, 180));
   }
   sending.delete(sid); render();
   checkAccess();
@@ -2300,6 +2323,17 @@ const chk = (id, label, type, name, val) => type === "radio"
   : `<label class="chk"><input type="checkbox" id="w-${id}" data-f="${id}" ${wiz.f[id] ? "checked" : ""}>${label}</label>`;
 const legend = s => `<legend><span class="ico" style="background:var(--${TINTS[STARTERS.indexOf(s) % TINTS.length]}-bg);color:var(--${TINTS[STARTERS.indexOf(s) % TINTS.length]})">${ICONS[s.icon]}</span>${esc(s.name)}</legend>`;
 const termName = () => isWin() ? "PowerShell" : "Terminal";
+// Installing or signing in Claude Code, step by step. Used by setup and by the Today note on another computer.
+function ccSteps(kind, bin, api){
+  if (kind === "missing"){
+    const cmd = isWin() ? "irm https://claude.ai/install.ps1 | iex" : "curl -fsSL https://claude.ai/install.sh | bash";
+    return `${wrow("err", "Claude Code isn't installed yet", "Install it in 5 steps, about 2 minutes:")}
+      ${pasteSteps(cmd, "Wait until the text stops and a new line appears, about a minute. A note about PATH is fine: the app finds Claude Code anyway.")}`;
+  }
+  const cmd = isWin() ? `& "${bin}" auth login --claudeai` : `"${bin}" auth login --claudeai`;
+  return `${wrow("err", api ? "Claude Code is signed in with an API key" : "Claude Code isn't signed in yet", "Sign it in to your Claude account in 5 steps:")}
+    ${pasteSteps(cmd, "A browser page opens. Sign in with the same Claude account you use in this app and approve it. Then you can close the " + termName() + " window.")}`;
+}
 function pasteSteps(cmd, wait){ // for people who have never opened a terminal: every click spelled out
   return `${cmdHtml(cmd)}<ol class="steps">
     <li>Press <b>Copy</b> above.</li>
@@ -2330,16 +2364,7 @@ const SCREENS = [
     if (cc.err === "app") return {title, sub, body:`<p>This check runs in the installed app. Go back to step 1.</p>`, main:["Check again", "cc"]};
     if (cc.err === "access") return {title, sub, body:wrow("err", "Full access is off", `Turn it on from ${WHERE_PERMS()}. Then press Check again.`,
       `<div class="links"><button type="button" class="btn" data-wiz="perms">Open Permissions</button></div>`), main:["Check again", "cc"]};
-    if (cc.err === "missing"){
-      const cmd = isWin() ? "irm https://claude.ai/install.ps1 | iex" : "curl -fsSL https://claude.ai/install.sh | bash";
-      return {title, sub, body:`${wrow("err", "Claude Code isn't installed yet", "Install it in 5 steps, about 2 minutes:")}
-        ${pasteSteps(cmd, "Wait until the text stops and a new line appears, about a minute. A note about PATH is fine: the app finds Claude Code anyway.")}`, main:["Check again", "cc"]};
-    }
-    if (cc.err === "signin"){
-      const cmd = isWin() ? `& "${cc.bin}" auth login --claudeai` : `"${cc.bin}" auth login --claudeai`;
-      return {title, sub, body:`${wrow("err", cc.api ? "Claude Code is signed in with an API key" : "Claude Code isn't signed in yet", "Sign it in to your Claude account in 5 steps:")}
-        ${pasteSteps(cmd, "A browser page opens. Sign in with the same Claude account you use in this app and approve it. Then you can close the " + termName() + " window.")}`, main:["Check again", "cc"]};
-    }
+    if (cc.err === "missing" || cc.err === "signin") return {title, sub, body:ccSteps(cc.err, cc.bin, cc.api), main:["Check again", "cc"]};
     return {title, sub, body:wrow("err", "Couldn't reach your routines", esc(cc.msg || "Unknown error.")), main:["Check again", "cc"]};
   },
   function pick(){
@@ -2460,6 +2485,7 @@ async function wizAct(act, b){
   if (act === "openapp"){ if (desk && desk.install && desk.install.open) desk.install.open().catch(() => {}); return; }
   if (act === "recheckinstall"){ location.reload(); return; }
   if (act === "cc") return checkClaudeCode();
+  if (act === "cchere"){ if (ccHere && ccHere.err) ccHere = null; b.textContent = "Checking…"; return checkClaudeHere().then(() => { b.textContent = "Check again"; }); }
   if (act === "perms"){ desk.permissions.manage().then(() => checkClaudeCode()).catch(() => {}); return; }
   if (act === "term"){ // opens a terminal window so the command can be pasted; nothing is typed into it
     const cmd = isWin() ? 'start "" powershell' : OS === "linux" ? "x-terminal-emulator || gnome-terminal" : "/usr/bin/open -a Terminal";
@@ -2502,7 +2528,7 @@ async function wizAct(act, b){
 document.addEventListener("toggle", ev => { const d = ev.target; if (d && d.dataset && d.dataset.grp) d.open ? openGrp.add(d.dataset.grp) : openGrp.delete(d.dataset.grp); }, true);
 document.addEventListener("click", ev => {
   const b = ev.target.closest && ev.target.closest("[data-wiz]");
-  if (!b || !wiz || b.disabled) return;
+  if (!b || b.disabled || (!wiz && !["copy", "term", "cchere"].includes(b.dataset.wiz))) return; // the Today note uses these three
   ev.preventDefault();
   wizAct(b.dataset.wiz, b);
 });
