@@ -2,17 +2,53 @@
 
 A page that shows what your Claude routines did today, in an iPhone-style list. Tap a routine to see its result and turn down jobs you don't want. It installs as its own app, its setup screens create your routines for you, and after that everything is buttons: no chatting.
 
-## Set it up (about 10 minutes)
+## Set it up from scratch (about 30 minutes)
 
-Before you start: you need the Claude desktop app (Mac or Windows) and Google Drive connected at claude.ai → Settings → Connectors. Connect Gmail and Google Calendar too if you want the inbox or calendar routines.
+You don't need to know anything technical. Do the parts in order; each step is one click or one action.
 
-1. Download `routine-feed.html` from this repo (open the file, then the download button).
-2. In the Claude desktop app, open the **Code** tab, start a session in any folder, drag the file in, and send:
+**What you need first**
+- A Mac with macOS 13 (Ventura) or newer, or a PC with Windows 10 or 11. To check: on a Mac, click the Apple menu (top left) → About This Mac. On Windows, open Start → Settings → System → About.
+- A Google account (any Gmail address). No account? Make one free at accounts.google.com.
+- A paid Claude plan: Pro or higher. The free plan can't run Claude Code or routines.
+
+### 1. Make your Claude account (5 minutes)
+
+1. Go to claude.ai and sign up. Signing up with your Google account is the simplest.
+2. Upgrade to Pro (or higher) with the upgrade button on claude.ai.
+
+### 2. Install the Claude app (5 minutes)
+
+On a Mac:
+1. Go to claude.com/download and download the Mac version.
+2. Open the file it downloaded (it's in Downloads) and drag Claude into the Applications folder.
+3. Open Claude from Applications. If your Mac asks whether you're sure, click Open.
+4. Sign in with your Claude account.
+
+On Windows:
+1. Go to claude.com/download and download the Windows version. Settings → System → About says whether your PC is "x64" (most are) or "ARM"; pick the matching one.
+2. Open the downloaded file and follow the installer.
+3. Open Claude from the Start menu and sign in with your Claude account.
+
+### 3. Connect Google (3 minutes)
+
+1. Go to claude.ai/settings/connectors.
+2. Find Google Drive, press Connect, sign in with your Google account, and allow access.
+3. Want the inbox or calendar routines? Connect Gmail and Google Calendar the same way.
+
+### 4. Get Worklaude (5 minutes)
+
+1. Download `routine-feed.html` (in this repo: open the file, then the download button). It goes to your Downloads folder.
+2. In the Claude app, open the **Code** tab. When it asks for a folder, choose Downloads.
+3. Drag `routine-feed.html` into the message box, paste this message, and send it:
 
    > Publish this file as a private artifact titled Worklaude, without changing it. Declare the mcp capability for "Google Drive" with the tools search_files, read_file_content, create_file and trash_file, for "Gmail" with list_labels, and for "Google Calendar" with list_calendars, plus the desktop capability. Then pin it.
 
-3. Open the link Claude gives you and click **Install as app**.
-4. Follow the numbered steps in the app. There's one form to fill in once (the job you want, where, what to skip, your CV, your application answers, which routines). Everything else is buttons, with **Check again** when something needs fixing first.
+4. If Claude asks you to allow something, choose Allow.
+5. Claude answers with a link. Open it and click **Install as app**.
+
+### 5. Finish inside Worklaude (10 minutes)
+
+Open Worklaude (Dock or Launchpad on a Mac, Start menu on Windows) and follow its numbered steps. It installs Claude Code with you: you copy one line, paste it into Terminal (Mac) or PowerShell (Windows), and the app says exactly where to click. Then you fill in one form, and it creates your routines. When something needs fixing first, the step tells you what to do and shows **Check again**.
 
 **Application answers.** The form has the questions application forms usually ask (contact, work authorization, availability and pay, education, experience, common questions), plus questions for your field. Software and CS jobs get a ready set; for any other job (aerospace, M&A, nursing…) the app does a quick web search on what those applications ask and adds those. Press **Fill in for me** to have Claude read your CV and your LinkedIn PDF (on your profile: More → Save to PDF) and fill in everything it finds; the empty ones are outlined so you only type what's left. Your answers are saved in your feed folder and every routine reads them, so no one asks you twice.
 
@@ -22,6 +58,7 @@ Already have routines of your own? On the Pick step choose **Add them by hand in
 
 ### On Windows
 
+- You don't need Git or anything else: PowerShell comes with Windows.
 - Install Claude Code from PowerShell with `irm https://claude.ai/install.ps1 | iex` (the setup step shows this too). It puts `claude.exe` in `%USERPROFILE%\.local\bin` and the app finds it there.
 - The installer doesn't add that folder to your Path, so typing `claude` in a terminal fails until you add it. Only needed if you want to use `claude` yourself. In PowerShell:
 

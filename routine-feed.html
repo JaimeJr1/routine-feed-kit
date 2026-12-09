@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Worklaude</title>
 <meta name="claude:search" content="A personal dashboard that shows what your Claude routines did today, read from result files in your Google Drive. Numbered setup screens create the routines for you from one short form. It looks like an iPhone list, with one screen per routine, job lists you can thumb down, and buttons that send your choices to each run.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -828,21 +829,23 @@ const lockNote = l => l.why === "running" ? "It's already running. You can start
 function runNowHtml(r){
   const trig = trigOf(r), st = runNowState.get(r.key);
   if (!trig) return "";
-  if (!canChat()) return `<p class="sm">To start it from here, open the installed Worklaude app.</p>`;
+  if (!canChat()) return runElsewhereHtml(r);
   const lock = runLock(r);
   return `<div class="links"><button type="button" class="btn primary" data-act="runnow" data-key="${esc(r.key)}" ${st === "starting" || lock ? "disabled" : ""}>${st === "starting" ? "Starting…" : "Run it now"}</button></div>
     ${st && st !== "starting" ? `<p class="err-msg">${esc(st)}</p>` : lock ? `<p class="sm">${esc(lockNote(lock))}</p>` : ""}`;
 }
+const runElsewhereHtml = r => safeUrl(r.url) ? `<div class="pair">${claudeLink(r.url, "Open the routine", "btn")}</div><p class="sm center">Starting it from here needs the Worklaude app on a Mac or Windows computer. On a phone, start it from the routine's page.</p>` : "";
 function runBarHtml(v){ // always on screen: run it again whenever you like, but never two at once and never twice in 30 minutes
   const r = v.r;
-  if (!trigOf(r) || !canChat() || ["missed", "failed"].includes(v.status)) return ""; // those two show their own Run it now
+  if (!trigOf(r) || ["missed", "failed"].includes(v.status)) return ""; // those two show their own Run it now
+  if (!canChat()) return runElsewhereHtml(r); // iPhone, or a browser: no Claude Code here
   const jobs = r.action === "cover_letters" || v.items.length > 0;
   const st = runNowState.get(r.key), lock = runLock(r), busy = st === "starting" || (lock && lock.why === "running");
   const label = st === "starting" ? "Starting…" : busy ? (jobs ? "Finding more jobs…" : "Running…") : jobs ? (v.items.length ? "Find more jobs" : "Find jobs now") : "Run it now";
   const note = st && st !== "starting" ? `<p class="err-msg center">${esc(st)}</p>`
     : busy ? `<p class="sm center">${jobs ? "New jobs show" : "Its result shows"} up here in 15 to 30 minutes.</p>`
     : lock ? `<p class="sm center">${esc(lockNote(lock))}</p>`
-    : jobs && v.items.length ? `<p class="sm center">Starts a new search now. It skips jobs you've already seen.</p>` : "";
+    : jobs && v.items.length ? `<p class="sm center">Starts a new search now. New jobs show up here.</p>` : "";
   return `<div class="pair"><button type="button" class="btn" data-act="runnow" data-key="${esc(r.key)}" ${st === "starting" || lock ? "disabled" : ""}>${busy ? `<span class="spin" aria-hidden="true"></span> ` : ""}${label}</button></div>${note}`;
 }
 async function runNow(key){
@@ -1146,6 +1149,7 @@ function showScreen(detail){
 // --- application log ----------------------------------------------------------
 // Read straight from this computer when full access is already on; nothing from it is uploaded or sent.
 const APPLICATIONS_CSV = ""; // path to your own application log, e.g. "~/Documents/applications.csv"; "" turns this section off
+const NEEDS_COL = "needs_from_you"; // the log's column for "what the job needs from you"
 const BUCKETS = [["interview","Interview","var(--violet)"], ["oa","Online assessment","var(--green)"], ["ready","Ready to submit","var(--amber)"], ["waiting","No response","var(--idle)"], ["rejected","Rejected","var(--bad)"]];
 const ROLE_NAMES = {swe:"SWE", systems:"Systems", embedded:"Embedded", quant_dev:"Quant dev", ml:"ML"};
 const LIST_SHOWN = 40;
@@ -1226,23 +1230,23 @@ async function editLog(match, change, done, file){
   await loadApps(true); await loadOutreach(true); render();
   return ok;
 }
-const noteOf = x => { const n = (x.needs_from_you || "").trim(); return n && n.toLowerCase() !== "none" ? n : ""; };
+const noteOf = x => { const n = (x[NEEDS_COL] || "").trim(); return n && n.toLowerCase() !== "none" ? n : ""; };
 const addNote = (x, what) => [x.notes, `${what} (marked in Worklaude ${dayKey(Date.now())})`].filter(Boolean).join(" | ");
 function fixOA(company, kind, how){ // how: "done" | "missed"
   const what = kind === "interview" ? (how === "done" ? "Interview done" : "Interview missed") : (how === "done" ? "OA taken" : "OA missed");
   return editLog(x => x.company === company && bucketOf(x) === kind && !!noteOf(x),
-    x => ({needs_from_you: "None", notes: addNote(x, what)}), `${company}: ${what}.`);
+    x => ({[NEEDS_COL]: "None", notes: addNote(x, what)}), `${company}: ${what}.`);
 }
 function fixForm(company, url, how){ // how: "submitted" | "skipped"
   return editLog(x => x.company === company && (x.job_url === url || x.application_url === url) && bucketOf(x) === "ready",
     x => how === "submitted"
-      ? {status: "submitted", applied_date: x.applied_date || dayKey(Date.now()), needs_from_you: "None", notes: addNote(x, "Submitted")}
-      : {status: "skipped: chose not to submit (Worklaude)", needs_from_you: "None", notes: addNote(x, "Skipped")},
+      ? {status: "submitted", applied_date: x.applied_date || dayKey(Date.now()), [NEEDS_COL]: "None", notes: addNote(x, "Submitted")}
+      : {status: "skipped: chose not to submit (Worklaude)", [NEEDS_COL]: "None", notes: addNote(x, "Skipped")},
     `${company}: ${how}.`);
 }
 function fixNote(company){
   return editLog(x => x.company === company && bucketOf(x) === "waiting" && !!noteOf(x) && !/submit/i.test(noteOf(x)),
-    x => ({needs_from_you: "None", notes: addNote(x, "Done")}), `${company}: done.`);
+    x => ({[NEEDS_COL]: "None", notes: addNote(x, "Done")}), `${company}: done.`);
 }
 function inviteSearch(company, kind){
   const words = kind === "interview" ? "interview" : "(hackerrank OR codesignal OR assessment OR test)";
@@ -1407,7 +1411,7 @@ function statsHtml(){ // the companies behind one line of the Applications list
     <p class="label">${items.length} application${items.length === 1 ? "" : "s"}</p>
     <div class="group">${shown.map(x => {
       const url = safeUrl(x.job_url) || safeUrl(x.application_url);
-      const note = (x.bucket === "interview" || x.bucket === "oa" || x.bucket === "ready") && x.needs_from_you && x.needs_from_you.toLowerCase() !== "none" ? x.needs_from_you : "";
+      const note = (x.bucket === "interview" || x.bucket === "oa" || x.bucket === "ready") && x[NEEDS_COL] && x[NEEDS_COL].toLowerCase() !== "none" ? x[NEEDS_COL] : "";
       const state = (BUCKETS.find(b => b[0] === x.bucket) || [])[1];
       const body = `<span class="txt"><span class="pt">${esc(only ? x.role || x.company : x.company)}</span><span class="pm">${esc([only ? state : x.role, x.applied_date || x.date].filter(Boolean).join(" · "))}</span>${note ? `<span class="pf" title="${esc(note)}">${esc(note)}</span>` : ""}</span>`;
       const formUrl = safeUrl(x.application_url) || url;
@@ -2237,6 +2241,15 @@ const chk = (id, label, type, name, val) => type === "radio"
   : `<label class="chk"><input type="checkbox" id="w-${id}" data-f="${id}" ${wiz.f[id] ? "checked" : ""}>${label}</label>`;
 const legend = s => `<legend><span class="ico" style="background:var(--${TINTS[STARTERS.indexOf(s) % TINTS.length]}-bg);color:var(--${TINTS[STARTERS.indexOf(s) % TINTS.length]})">${ICONS[s.icon]}</span>${esc(s.name)}</legend>`;
 const termName = () => isWin() ? "PowerShell" : "Terminal";
+function pasteSteps(cmd, wait){ // for people who have never opened a terminal: every click spelled out
+  return `${cmdHtml(cmd)}<ol class="steps">
+    <li>Press <b>Copy</b> above.</li>
+    <li>Press <b>Open ${termName()}</b> below. A window with a blinking cursor opens.</li>
+    <li>Click inside that window, paste with ${isWin() ? "Ctrl+V (or right-click)" : "Cmd+V"}, and press ${isWin() ? "Enter" : "Return"}.</li>
+    <li>${wait}</li>
+    <li>Come back to this window and press <b>Check again</b>.</li></ol>
+    <div class="links"><button type="button" class="btn" data-wiz="term">Open ${termName()}</button></div>`;
+}
 
 const SCREENS = [
   function install(){
@@ -2248,10 +2261,10 @@ const SCREENS = [
     }
     if (st === "available") return {title:"Install the app", sub:"One click. It gets its own window and icon.",
       body:`<p>The app can set up your routines for you and shows what they did each day. After installing, ${isWin() ? "right-click its icon in the taskbar and choose Pin to taskbar" : "right-click its icon in the Dock and choose Options → Keep in Dock"} so it's always there.</p>`, main:["Install as app", "install"]};
-    return {title:"Install the app", body:`<p>Open this page in the Claude desktop app (Mac or Windows). The install button shows up there.</p>`, main:["Check again", "recheckinstall"]};
+    return {title:"Install the app", body:`<p>Open this page in the Claude desktop app (Mac or Windows). The install button shows up there.</p><p class="sm">Don\'t have the app? Get it free at <a href="https://claude.com/download" target="_blank" rel="noopener">claude.com/download</a>, sign in, then open this page again.</p>`, main:["Check again", "recheckinstall"]};
   },
   function claudeCode(){
-    const title = "Claude Code", sub = "The app uses Claude Code on this computer to create your routines with your Claude account.";
+    const title = "Claude Code", sub = "The app uses Claude Code on this computer to create your routines with your Claude account. It needs a paid Claude plan (Pro or higher).";
     if (!cc) return {title, sub, body:`<p>Press Check. If the app asks for full access, choose Allow: it lets the app run Claude Code and change files on this computer.</p>`, main:["Check", "cc"]};
     if (cc.busy) return {title, sub, body:wrow("busy", "Checking…", ""), main:["Checking…", "cc", true]};
     if (cc.ok) return {title, body:wrow("ok", "Claude Code is ready", "Installed and signed in to your Claude account."), main:["Next", "next"]};
@@ -2260,13 +2273,13 @@ const SCREENS = [
       `<div class="links"><button type="button" class="btn" data-wiz="perms">Open Permissions</button></div>`), main:["Check again", "cc"]};
     if (cc.err === "missing"){
       const cmd = isWin() ? "irm https://claude.ai/install.ps1 | iex" : "curl -fsSL https://claude.ai/install.sh | bash";
-      return {title, sub, body:`${wrow("err", "Claude Code isn't installed", `Open ${termName()}, paste this, and press Enter. When it finishes, press Check again.`)}
-        ${cmdHtml(cmd)}<div class="links"><button type="button" class="btn" data-wiz="term">Open ${termName()}</button></div>`, main:["Check again", "cc"]};
+      return {title, sub, body:`${wrow("err", "Claude Code isn't installed yet", "Install it in 5 steps, about 2 minutes:")}
+        ${pasteSteps(cmd, "Wait until the text stops and a new line appears, about a minute. A note about PATH is fine: the app finds Claude Code anyway.")}`, main:["Check again", "cc"]};
     }
     if (cc.err === "signin"){
       const cmd = isWin() ? `& "${cc.bin}" auth login --claudeai` : `"${cc.bin}" auth login --claudeai`;
-      return {title, sub, body:`${wrow("err", cc.api ? "Claude Code is signed in with an API key" : "Claude Code isn't signed in", `Open ${termName()}, paste this, press Enter, and sign in with your Claude account in the browser. Then press Check again.`)}
-        ${cmdHtml(cmd)}<div class="links"><button type="button" class="btn" data-wiz="term">Open ${termName()}</button></div>`, main:["Check again", "cc"]};
+      return {title, sub, body:`${wrow("err", cc.api ? "Claude Code is signed in with an API key" : "Claude Code isn't signed in yet", "Sign it in to your Claude account in 5 steps:")}
+        ${pasteSteps(cmd, "A browser page opens. Sign in with the same Claude account you use in this app and approve it. Then you can close the " + termName() + " window.")}`, main:["Check again", "cc"]};
     }
     return {title, sub, body:wrow("err", "Couldn't reach your routines", esc(cc.msg || "Unknown error.")), main:["Check again", "cc"]};
   },
