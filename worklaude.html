@@ -491,7 +491,7 @@ main.fold-streak .sk-head,main.fold-waiting .wtitle{font-size:inherit}
 <script>
 const DRIVE = "Google Drive";
 const FOLDER_NAME = "Worklaude", OLD_FOLDER_NAME = "Routine feed"; // the folder's name before the rename; still found
-const OPEN_CHROME_ON_PICKS = false; // set true to make Apply on a shortlist routine you made yourself work like the one setup makes: tailor, fill and submit on the computer you press it on
+const OPEN_CHROME_ON_PICKS = false; // set true to make Apply on any routine with a job list (not only job shortlists) work like the shortlist: tailor and fill on the computer you press it on
 // Prompt templates, copied exactly from starter-routines.md and feed-block.txt (the setup screens fill the <<...>> parts
 // and {{FOLDER_ID}} / {{KEY}} by plain text replacement, so no AI writes the prompts).
 const FEED_BLOCK = `FINAL STEP — WRITE TO WORKLAUDE (always do this, last, even if an earlier step said to stop, stop silently, or the run failed or found nothing)
@@ -843,8 +843,8 @@ function uncheckedHere(v, it, done, asked){ // the job's row says "Not checked":
   return isShortlist(v.r) && !done.has(it.n) && jobUnchecked(it) && it.status !== "review" && it.status !== "skipped" && !asked.has(it.n)
     && !(filling.get(v.listId) || []).includes(it.n) && !otherClaim(it);
 }
-function goneHere(v, it, done, asked){ // a closed job is hidden, unless something is already happening with it
-  return isShortlist(v.r) && !done.has(it.n) && jobGone(it) && !asked.has(it.n) && it.status !== "review" && !it.question && !it.questions
+function goneHere(v, it, done, asked){ // a closed job is hidden (even one Apply was pressed for), unless it's being filled, filled or waits for an answer
+  return isShortlist(v.r) && !done.has(it.n) && jobGone(it) && it.status !== "review" && !it.question && !it.questions
     && !(filling.get(v.listId) || []).includes(it.n) && !numsIn("answered", v.listId).has(it.n) && !otherClaim(it);
 }
 function linkStale(u){ const x = linksMap()[u]; return !x || Date.now() - x.at > (x.s === "unknown" ? 6*36e5 : 864e5); } // "dead" too: a site that was down shows its job again
@@ -984,7 +984,7 @@ async function upgradeShortlists(){
 const CLAUDE_EXT = "fcoeoabgfenejglbffodgkkbkcdhcgfn"; // "Claude" in the Chrome Web Store
 const CLAUDE_EXT_URL = "https://chromewebstore.google.com/detail/" + CLAUDE_EXT, CHROME_URL = "https://www.google.com/chrome/";
 // Shortlists made by setup ("fill"; "cover_letters" from older setups) apply here, and so does any routine with OPEN_CHROME_ON_PICKS.
-const fillsHere = r => !!r && (r.action === "fill" || r.action === "cover_letters" || OPEN_CHROME_ON_PICKS);
+const fillsHere = r => !!r && (isShortlist(r) || OPEN_CHROME_ON_PICKS); // every job shortlist, whatever version of setup made it
 let chromeHere = null; // null (not checked) | "ok" | {err:"nochrome"|"noext"|"nocv"|"nolink"} | {err:"resume", made}
 let chromeChecking = false; // a check is running; the note keeps showing the last result meanwhile, so a picker in it stays put
 async function hasChrome(){
@@ -1424,10 +1424,10 @@ function jobsFor(key, f, e, sid){
   return all;
 }
 // Jobs already sent to the run to apply to. Older pages sent "Go ahead with 1, 2."; count those too.
-function askedFor(id, sid){
-  const set = numsIn("asked", id);
+function askedFor(id, sid, r){
+  const here = fillsHere(r), set = here ? new Set() : numsIn("asked", id); // a list that applies here: jobs once sent to its cloud run (older versions) can be picked again
   if (filling.has(id)) filling.get(id).forEach(n => set.add(n));
-  if (sid) for (const m of loadChat(sid)){ const g = /^Go ahead with ([\d, ]+)\.$/.exec(m.text); if (g) g[1].split(",").map(Number).filter(Number.isInteger).forEach(n => set.add(n)); }
+  if (sid && !here) for (const m of loadChat(sid)){ const g = /^Go ahead with ([\d, ]+)\.$/.exec(m.text); if (g) g[1].split(",").map(Number).filter(Number.isInteger).forEach(n => set.add(n)); }
   return set;
 }
 const doneFor = (id, items) => { const set = numsIn("applied", id); items.forEach(it => { if (DONE_STATUS.includes(it.status)) set.add(it.n); }); return set; };
@@ -1440,7 +1440,7 @@ function toggleTick(id, n){
   saveNums("untick", id, off); render();
 }
 function tickAll(v, on){
-  const done = doneFor(v.listId, v.items), no = numsIn("nope", v.listId), asked = askedFor(v.listId, v.sid);
+  const done = doneFor(v.listId, v.items), no = numsIn("nope", v.listId), asked = askedFor(v.listId, v.sid, v.r);
   saveNums("untick", v.listId, on ? new Set() : new Set(v.items.filter(it => tickable(it, done, no, asked)).map(it => it.n)));
   render();
 }
@@ -1468,7 +1468,7 @@ async function logDislikes(jobs, why){ // kept next to the log so future shortli
 function swapWait(id){ try { const w = JSON.parse(lsGet("swapwait:" + id) || "null"); return w && Array.isArray(w.known) ? w : null; } catch { return null; } }
 // What is left to send: jobs to apply to, and thumbs-down jobs not yet replaced
 function planOf(v){
-  const id = v.listId, done = doneFor(id, v.items), no = numsIn("nope", id), asked = askedFor(id, v.sid), noTold = numsIn("nopetold", id), off = numsIn("untick", id);
+  const id = v.listId, done = doneFor(id, v.items), no = numsIn("nope", id), asked = askedFor(id, v.sid, v.r), noTold = numsIn("nopetold", id), off = numsIn("untick", id);
   return {
     go: v.items.filter(it => tickable(it, done, no, asked) && !off.has(it.n)),
     swap: v.items.filter(it => no.has(it.n) && !noTold.has(it.n) && !done.has(it.n) && !asked.has(it.n))
@@ -1484,7 +1484,25 @@ function planMsg(v, plan, why, logged){
     `Do not fill or submit anything for the new ones; they show up on my page and I'll give the go-ahead there. ` +
     `${logged ? "I added the ones I don't want to job_dislikes.md next to my application log; read it before every shortlist and skip roles like these." : "Keep this in mind for future lists."}`;
 }
+const prechecking = new Set(); // lists whose picked jobs are being checked again, right before Apply
+async function recheckPicked(items){ // is each picked job still open? A closed one drops out of the picks (tickable)
+  const urls = [...new Set(items.map(it => it.url).filter(u => u && linkOk(u)))];
+  if (!urls.length || !canChat() || access !== "granted") return;
+  const mine = urls.filter(u => !linkBusy.has(u));
+  mine.forEach(u => linkBusy.add(u)); render();
+  for (let i = 0; i < urls.length; i += 4){
+    const batch = urls.slice(i, i + 4), res = await Promise.all(batch.map(u => checkLink(u).catch(() => null))), m = linksMap();
+    batch.forEach((u, j) => { if (res[j]) m[u] = {s: res[j], at: Date.now()}; else if (!m[u]) m[u] = {s: "unknown", at: Date.now()}; }); // can't tell now: keep what the last check found
+  }
+  mine.forEach(u => linkBusy.delete(u));
+  lsSet("joblinks", JSON.stringify(linksMap()));
+}
 async function sendPlan(id){
+  if (prechecking.has(id) || !lastView || lastView.listId !== id) return;
+  if (planOf(lastView).go.length){
+    prechecking.add(id);
+    try { await recheckPicked(planOf(lastView).go); } finally { prechecking.delete(id); render(); }
+  }
   const v = lastView;
   if (!v || v.listId !== id) return;
   const plan = planOf(v), fill = fillsHere(v.r) && plan.go.length > 0; // fill: the forms are filled here, only thumbs-downs go to the run
@@ -1497,7 +1515,7 @@ async function sendPlan(id){
   if (!fill || plan.swap.length){
     const ok = await sendToRun(v.sid, planMsg(v, fill ? {go:[], swap:plan.swap} : plan, why, logged), {show: fill ? swapShow : [goShow, swapShow].filter(Boolean).join(" ")});
     if (!ok) return;
-    if (!fill){ const asked = askedFor(id, v.sid); plan.go.forEach(it => asked.add(it.n)); saveNums("asked", id, asked); }
+    if (!fill && plan.go.length){ const asked = askedFor(id, v.sid, v.r); plan.go.forEach(it => asked.add(it.n)); saveNums("asked", id, asked); }
     const told = numsIn("nopetold", id); plan.swap.forEach(it => told.add(it.n)); saveNums("nopetold", id, told);
     if (plan.swap.length){
       const w = swapWait(id), still = w ? Math.max(0, w.k - v.items.filter(it => !w.known.includes(it.key)).length) : 0;
@@ -1626,7 +1644,7 @@ ${mode === "tailor" ? `"base-resume.html" in the current folder is their resume:
 
 ## 5. For each job, one at a time
 1. Open its link in a new tab and read the posting. Go to its application form and look at every field and question, without typing anything. Keep the tab open.
-2. Mark it "skipped" (say why in "note") if the posting is closed, the form needs an account, a login, a password or a CAPTCHA, or the person clearly doesn't meet a stated requirement (graduation date, location, work authorization).
+2. Mark it "skipped" (say why in "note") if the posting is closed, the form needs an account, a login, a password or a CAPTCHA, or the person clearly doesn't meet a stated requirement (graduation date, location, work authorization). Check work authorization yourself against section 3: for example "U.S. citizens only", a security clearance, or export-control (ITAR/EAR) rules that need a "U.S. person" rule out someone who isn't one, and "no sponsorship" rules out someone who needs it. Never leave that check to the person.
 3. Mark it "question" if a required field can't be filled from sections 3 and 4: ${QUESTIONS_RULE}.
 4. Otherwise write these files in its folder (section 2) and mark it "ready":
 ${mode === "tailor" ? `   - resume.html: start from an exact copy of base-resume.html. Reorder and reword bullet points and skills so the most relevant come first, using only true facts from base-resume.html and section 3. Never invent or inflate anything, and don't change the name, contact line, schools, employers, job titles or dates. Keep every style and the length: it must still fit on one page, so never add lines.\n` : ""}   - cover.html, only if the form has a cover letter field: a short, specific, true letter (under 300 words)${mode === "tailor" ? " in the resume's fonts" : ""}, with @page { size: Letter; margin: 0 } in its CSS and the margins as padding on body. No scripts, images or web fonts.
@@ -2618,7 +2636,7 @@ async function fetchLogo(domain){
 // Updates: the kit on GitHub has version.json. When its number is higher than this page's, Today shows how to update
 // the Worklaude you already have (same link, same app; routines, answers and Drive stay). Raise KIT_VERSION here and
 // "version" in version.json together, in the same push.
-const KIT_VERSION = 3, KIT_REPO = "JaimeJr1/worklaude-kit", KIT_FILE_URL = `https://github.com/${KIT_REPO}/blob/main/worklaude.html`;
+const KIT_VERSION = 4, KIT_REPO = "JaimeJr1/worklaude-kit", KIT_FILE_URL = `https://github.com/${KIT_REPO}/blob/main/worklaude.html`;
 const UPDATE_MSG = `Publish the attached file as a new version of my existing Worklaude artifact, exactly as it is: use the file itself, don't retype or change it. Find it with list_artifacts (its title is Worklaude) and republish that one; don't make a new artifact. Declare the mcp capability for "Google Drive" with the tools search_files, read_file_content, create_file and trash_file, for "Gmail" with list_labels, and for "Google Calendar" with list_calendars, plus the desktop capability. Keep it pinned.`;
 let kitNew = null, updCopied = ""; // kitNew: {version, what, message} from GitHub, only when it's newer than this page
 async function checkKitVersion(){ // at most twice a day
@@ -3647,7 +3665,7 @@ function viewOf(x){
   const applied = items.length ? doneFor(listId, items).size : 0;
   const asks = items.filter(it => it.question && !doneFor(listId, items).has(it.n) && !numsIn("answered", listId).has(it.n)).length + items.filter(it => it.status === "review").length;
   if (items.length && isShortlist(r)) queueLinks(items); // checked before you open the list
-  const shown = items.length - (applied && isShortlist(r) ? items.filter(it => goneHere({r, listId}, it, doneFor(listId, items), askedFor(listId, sid))).length : 0);
+  const shown = items.length - (applied && isShortlist(r) ? items.filter(it => goneHere({r, listId}, it, doneFor(listId, items), askedFor(listId, sid, r))).length : 0);
   return {r, f, e, status, ok, headline: applied ? `${applied} of ${shown} applied` : headline, when, runUrl, sid, items, applied, listId,
     needsYou: (items.length && (() => { const p = planOf({listId, sid, items}); return p.go.length + p.swap.length + asks > 0; })()) || (sid && unread(sid))};
 }
@@ -3665,7 +3683,7 @@ function jobRow(v, it, done, no, asked, w){
   const tag = done.has(it.n) ? ` <span class="applied">${it.status === "filled" && !numsIn("applied", id).has(it.n) ? "Filled · press Submit" : "Applied"}</span>`
     : now ? ` <span class="asked">${now}</span>` : it.status === "review" ? ` <span class="asked">Filled · check in Chrome</span>`
     : other ? ` <span class="asked" title="${esc(claimWhy(other))}">${esc(claimTag(other))}</span>`
-    : asked.has(it.n) ? ` <span class="asked">${!fillsHere(v.r) && v.r.action === "cover_letters" ? "Drafting letter" : "Applying"}</span>` : it.status === "skipped" ? ` <span class="asked" style="color:var(--faint)">Skipped</span>`
+    : asked.has(it.n) && !jobGone(it) ? ` <span class="asked">${!fillsHere(v.r) && v.r.action === "cover_letters" ? "Drafting letter" : "Applying"}</span>` : it.status === "skipped" ? ` <span class="asked" style="color:var(--faint)">Skipped</span>`
     : isShortlist(v.r) && jobGone(it) ? ` <span class="asked" style="color:var(--faint)">Closed</span>`
     : uncheckedHere(v, it, done, asked) ? ` <span class="asked" style="color:var(--faint)" title="Worklaude couldn't read this job's page to see if it's still open">Not checked</span>`
     : w && !w.known.includes(it.key) ? ` <span class="newtag">New</span>` : "";
@@ -3704,7 +3722,7 @@ function jobRow(v, it, done, no, asked, w){
 }
 function jobsHtml(v){
   if (!v.items.length) return "";
-  const id = v.listId, done = doneFor(id, v.items), no = numsIn("nope", id), asked = askedFor(id, v.sid), w = swapWait(id);
+  const id = v.listId, done = doneFor(id, v.items), no = numsIn("nope", id), asked = askedFor(id, v.sid, v.r), w = swapWait(id);
   if (isShortlist(v.r)) queueLinks(v.items);
   const gone = v.items.filter(it => goneHere(v, it, done, asked));
   const open = v.items.filter(it => !done.has(it.n) && !gone.includes(it)), shut = v.items.filter(it => done.has(it.n));
@@ -3727,10 +3745,10 @@ const whyOf = id => String(drafts.get("why:" + id) || "").split(", ").filter(w =
 function picksHtml(v){
   if (!v.items.length) return "";
   const id = v.listId, done = doneFor(id, v.items), total = v.items.length;
-  const left = v.items.filter(it => !done.has(it.n) && !goneHere(v, it, done, askedFor(id, v.sid))).map(it => it.n);
+  const left = v.items.filter(it => !done.has(it.n) && !goneHere(v, it, done, askedFor(id, v.sid, v.r))).map(it => it.n);
   if (!left.length) return v.items.some(it => !done.has(it.n)) ? `<p class="sm center">${done.size ? "The rest have" : "These jobs have all"} closed. Press Find more jobs for a fresh list.</p>${logHtml(v)}` : `<p class="sm center">All ${total} marked applied ✓</p>${logHtml(v)}`;
-  const plan = planOf(v), busy = (!!v.sid && sending.has(v.sid)) || filling.has(id), g = plan.go.length, k = plan.swap.length, fill = fillsHere(v.r);
-  const no = numsIn("nope", id), asked = askedFor(id, v.sid), open = v.items.filter(it => tickable(it, done, no, asked)).length, unticked = open - g;
+  const plan = planOf(v), busy = (!!v.sid && sending.has(v.sid)) || filling.has(id) || prechecking.has(id), g = plan.go.length, k = plan.swap.length, fill = fillsHere(v.r);
+  const no = numsIn("nope", id), asked = askedFor(id, v.sid, v.r), open = v.items.filter(it => tickable(it, done, no, asked)).length, unticked = open - g;
   const tickBtn = open > 1 && !busy ? `<p class="sm center"><button type="button" class="foldbtn" data-act="tickall" data-key="${esc(id)}" data-on="${unticked ? 1 : 0}">${unticked ? "Tick all" : "Untick all"}</button>${unticked ? ` · ${unticked} unticked stay${unticked === 1 ? "s" : ""} here for later` : ""}</p>` : "";
   const letters = !fill && v.r.action === "cover_letters", doG = letters ? `Draft ${g} cover letter${g === 1 ? "" : "s"}` : `Apply to ${g}`;
   const label = g && k ? `${doG} · find ${k} more` : g ? doG : `Find ${k} other job${k === 1 ? "" : "s"}`;
@@ -3741,7 +3759,7 @@ function picksHtml(v){
     const hint = g && k ? `${starts} and looks for ${k} new job${k === 1 ? "" : "s"}. New ones show up here and wait for your go-ahead.` : g ? (letters ? starts + "." : fill ? starts + ". It never submits: each one waits here, and you press Submit on the form yourself." : "Claude starts these applications.") : `New ones show up here and wait for your go-ahead. Nothing is ${letters ? "drafted" : "applied to"}.`;
     if ((v.sid || (fill && !k)) && canChat()){
       const cvLine = fill && g && cvName() ? `<p class="sm center">Resume: ${resumeMode() === "asis" ? "your CV as it is" : "tailored from your CV"} (${esc(cvName())}) · <label class="textbtn">Change<input type="file" data-cvhere="1" accept=".pdf,application/pdf" hidden></label></p>` : "";
-      send = `${why}<button type="button" class="cta wide" data-act="sendplan" data-key="${esc(id)}" ${busy || (fill && g && filling.size) ? "disabled" : ""}>${filling.has(id) ? (PHASE_TAG[fillPhase] || "Applying") + "…" : busy ? "Sending…" : label}</button>
+      send = `${why}<button type="button" class="cta wide" data-act="sendplan" data-key="${esc(id)}" ${busy || (fill && g && filling.size) ? "disabled" : ""}>${filling.has(id) ? (PHASE_TAG[fillPhase] || "Applying") + "…" : prechecking.has(id) ? "Checking the jobs are still open…" : busy ? "Sending…" : label}</button>
         ${busy ? "" : `<p class="sm center">${hint}</p>${cvLine}`}`;
     } else {
       const msg = planMsg(v, plan, "", false), web = v.runUrl || (v.r.cta && v.r.cta.url);

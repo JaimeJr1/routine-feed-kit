@@ -1,4 +1,4 @@
 {
-  "version": 3,
-  "what": "Worklaude now spots closed jobs on many more job sites, including Workday, SmartRecruiters, SAP SuccessFactors and pages in other languages, and marks any job it couldn't check."
+  "version": 4,
+  "what": "Apply checks each job is still open right before it starts, closed jobs stay hidden even after you pressed Apply, and every job shortlist now applies on your computer, where Claude reads each posting and skips jobs whose work-authorization rules you don't meet."
 }
