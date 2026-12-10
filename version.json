@@ -1,4 +1,4 @@
 {
-  "version": 1,
-  "what": "Worklaude now tells you when a new version is out, with the steps to update."
+  "version": 2,
+  "what": "Job shortlists now check that each job is still open, and Worklaude hides any whose link stopped working."
 }

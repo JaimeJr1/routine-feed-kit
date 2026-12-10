@@ -60,6 +60,7 @@ button.cta{border:0;cursor:pointer}
 .note{font-size:14px;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .note.err{border-style:solid;border-color:var(--warn);background:var(--warn-bg);color:var(--fg)}
 .note p{margin:0}
+#update .note + .note{margin-top:12px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:14px}
 .rrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
 .rrow .txt{min-width:140px}
@@ -522,9 +523,16 @@ ABOUT ME
 STEPS
 1. Only if "My CV" above names a Google Drive file: read that file with the Google Drive connector so you know my background. Otherwise don't look for one.
 2. Find this routine's 3 newest result files in the feed folder (the FINAL STEP gives the folder and how they're named) and read them. Never list a job that's already in one of them, so every run brings new jobs.
-3. Search the web for postings that match, published in the last week. Run several searches (different wordings, and the local language if I'm not in an English-speaking country). Prefer the company's own careers page over job boards.
-4. Judge each posting from the search result itself (title, snippet, link). You may try opening a posting, but most websites are blocked here: if it won't open, don't retry and don't treat that as a failure, just rely on the search result. Skip anything that looks closed, old, or on my avoid list.
-5. Pick the best 5 to 10. If you find fewer, list what you found.
+3. Find postings that match and are open now, newest first. Every job must come from the hiring company's own careers site or the job board it uses itself (Greenhouse, Lever, Ashby, Workday, SmartRecruiters and the like):
+   - First check that job boards open here: in Bash, run curl -s -o /dev/null -w "%{http_code}" https://boards-api.greenhouse.io/v1/boards/stripe/jobs. If it doesn't print 200 (for example 000, 403 or "host not allowed"), this routine's cloud environment doesn't allow job sites yet: don't open any job pages in step 4, run more searches instead (at least 8, with different wordings and job boards), and add "blocked": true to the feed result. My Worklaude page checks each link on my computer, hides closed ones and shows me how to allow job sites.
+   - A company's whole list of open jobs can be read straight from its job board: https://boards-api.greenhouse.io/v1/boards/<company>/jobs, https://api.lever.co/v0/postings/<company>?mode=json and https://api.ashbyhq.com/posting-api/job-board/<company>, where <company> is the name in its job links. These list only jobs that are open now, so they're the best source: use them for companies that fit me and for companies your searches turn up. List a job from there by its link for people, never by an API address: https://job-boards.greenhouse.io/<company>/jobs/<id> for Greenhouse (it opens the company's own page for that job, and my Worklaude page can check it later), hostedUrl on Lever, jobUrl on Ashby.
+   - Search the web with several wordings, for example "<role> site:job-boards.greenhouse.io", "<role> site:jobs.lever.co", "<role> site:jobs.ashbyhq.com", "<role> site:myworkdayjobs.com" and "<role> <city> careers". Search in the local language too if I'm not in an English-speaking country. Search results are often out of date, which is why step 4 matters.
+   - Never list a link from LinkedIn, Indeed, Glassdoor, ZipRecruiter, Handshake, Simplify, Built In, Wellfound or any other site that copies job ads, or from an article or list of jobs. Find that job on the company's own site, or leave it out.
+4. Unless job sites are blocked (step 3), open every posting before you list it, with curl in Bash (or WebFetch). WebFetch sometimes gives an old stored copy (it says "stored copy"), which doesn't prove the job is still open: check that job with curl or its job board instead. Keep it only if the page shows that job and nothing on it says it's closed. Drop it if it gives an error (404, "page not found"), says the job is closed, filled, expired or no longer accepting applications, or sends you to a general jobs page.
+   - Some job pages show almost nothing without a browser, and some company sites won't open here at all. Then check the job board instead: a Greenhouse job is open if https://boards-api.greenhouse.io/v1/boards/<company>/jobs/<id> answers, a Lever job if https://api.lever.co/v0/postings/<company>/<id> answers, an Ashby job if https://jobs.ashbyhq.com/<company>/<id> answers. If you can't check a job either way, leave it out.
+   - Give each job the exact link of its page for people: the one you opened, or its job board link from step 3. Never an API address (boards-api..., api.lever.co...), and never guess, shorten or change a link.
+   - Also drop anything on my avoid list, and anything the posting says I don't qualify for (graduation year, location, work authorization).
+5. Pick the best 5 to 10 jobs that passed step 4. If fewer passed, list only those: a short list of real, open jobs is better than a long one with dead links. If job sites are blocked (step 3), list the 10 to 15 best matches your searches found on company job boards instead (never on other sites), because many will turn out closed.
 6. Reply with a numbered list: company, role, location, one line on why it fits me, and the posting link.
 7. End with: "Reply with the numbers you want (for example 'Go ahead with 2, 5') and I'll draft a short cover letter for each in your Google Drive."
 
@@ -595,6 +603,8 @@ const STATUS_LABEL = {worked:"Worked", nothing_new:"Nothing new", failed:"Failed
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl = u => (typeof u === "string" && /^https:\/\/[^\s]+$/i.test(u)) ? u : null;
+// A job board's data address (API link) becomes the job's page, so a click opens the job and not raw data
+const jobPageUrl = u => { if (!u) return u; let m = /^https:\/\/boards-api(?:\.eu)?\.greenhouse\.io\/v1\/boards\/([A-Za-z0-9_-]+)\/jobs\/(\d+)\/?$/.exec(u); if (m) return `https://job-boards.greenhouse.io/${m[1]}/jobs/${m[2]}`; m = /^https:\/\/api(\.eu)?\.lever\.co\/v0\/postings\/([A-Za-z0-9_.-]+)\/([0-9a-f-]{36})\/?$/.exec(u); if (m) return `https://jobs${m[1] || ""}.lever.co/${m[2]}/${m[3]}`; return u; };
 const slug = s => String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,30);
 
 // --- time helpers --------------------------------------------------------
@@ -682,7 +692,7 @@ function itemsOf(e){
       n: Number.isInteger(it && it.n) ? it.n : i + 1,
       company: String((it && it.company) || "").slice(0, 60), role: String((it && it.role) || "").slice(0, 90),
       location: String((it && it.location) || "").slice(0, 60), note: note.slice(0, 120),
-      fit: String((it && it.fit) || "").slice(0, 140), url: safeUrl(it && it.url),
+      fit: String((it && it.fit) || "").slice(0, 140), url: jobPageUrl(safeUrl(it && it.url)),
       status: String((it && it.status) || "").toLowerCase().replace(/[^a-z_]/g, "").slice(0, 20),
       question: String((it && it.question) || (/^needs:\s*(.+)/i.exec(note) || [])[1] || "").slice(0, 240)
     };
@@ -803,8 +813,114 @@ async function checkClaudeHere(){
     next = !st || !st.loggedIn || (st.authMethod && st.authMethod !== "claude.ai") ? {err:"signin", bin, api: !!(st && st.loggedIn)} : "ok";
   } catch (e){ next = noAccess(e) || /^ENOTSUP\b/.test(String(e && e.message)) ? null : /isn't installed/.test(String(e && e.message)) ? {err:"missing"} : null; }
   ccHere = next;
-  if (next === "ok") findRuns(); // run links that couldn't be looked up before
+  if (next === "ok"){ findRuns(); upgradeShortlists(); } // run links that couldn't be looked up before
   if (JSON.stringify(next) !== before) render();
+}
+// Job links: every shortlist link is opened from this computer before the job shows, and jobs that have closed are
+// hidden. Greenhouse and Lever say through their public job APIs whether a job is still open; any other link (Ashby's
+// job pages answer 404 once a job is gone) is opened and read for words like "job not found". Only the link itself is sent, to the site it points at.
+const LINK_OK_RE = /^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~\/?=&+:@,-]*)?$/; // it goes into a command line: no quotes, %, $, ^ or spaces
+const CLOSED_RE = /no longer (accepting|available|active|open|listed)|(job|position|posting|page) (was )?not found|(position|job|role) (has been )?(filled|closed)|this (job|position|posting|role) (has )?(closed|expired|been (removed|taken down))|job (has )?expired|may have been taken down/i;
+let jobLinks = null; // url -> {s:"open"|"dead"|"unknown", at}
+const linkBusy = new Set(), linkQueue = [];
+let draining = false;
+function linksMap(){ if (!jobLinks){ try { jobLinks = JSON.parse(lsGet("joblinks") || "{}") || {}; } catch { jobLinks = {}; } } return jobLinks; }
+const linkOk = u => { if (!LINK_OK_RE.test(u)) return false; const h = u.slice(8).split(/[\/?]/)[0].toLowerCase(); return h.includes(".") && !/^[\d.]+$/.test(h) && !/(^|\.)(localhost|local|internal|lan|home|arpa)$/.test(h); }; // never this computer or its network
+const isShortlist = r => !!r && (r.action === "fill" || r.action === "cover_letters" || /shortlist/.test(r.key || ""));
+function jobGone(it){ const x = it && it.url && linksMap()[it.url]; return !!x && x.s === "dead"; }
+function goneHere(v, it, done, asked){ // a closed job is hidden, unless something is already happening with it
+  return isShortlist(v.r) && !done.has(it.n) && jobGone(it) && !asked.has(it.n) && it.status !== "review" && !it.question && !it.questions
+    && !(filling.get(v.listId) || []).includes(it.n) && !numsIn("answered", v.listId).has(it.n) && !otherClaim(it);
+}
+function linkStale(u){ const x = linksMap()[u]; return !x || Date.now() - x.at > (x.s === "unknown" ? 6*36e5 : 864e5); } // "dead" too: a site that was down shows its job again
+function queueLinks(items){
+  if (!canChat() || access !== "granted") return;
+  for (const it of items) if (it.url && linkOk(it.url) && !linkBusy.has(it.url) && linkStale(it.url)){ linkBusy.add(it.url); linkQueue.push(it.url); }
+  if (linkQueue.length && !draining) setTimeout(drainLinks, 0);
+}
+async function drainLinks(){
+  if (draining) return;
+  draining = true;
+  while (linkQueue.length){
+    const batch = linkQueue.splice(0, 4), res = await Promise.all(batch.map(u => checkLink(u).catch(() => null)));
+    const m = linksMap();
+    batch.forEach((u, i) => { linkBusy.delete(u); m[u] = {s: res[i] || "unknown", at: Date.now()}; });
+    const keep = Object.entries(m).sort((a, b) => b[1].at - a[1].at).slice(0, 400); jobLinks = Object.fromEntries(keep);
+    lsSet("joblinks", JSON.stringify(jobLinks));
+    render();
+  }
+  draining = false;
+}
+async function checkLink(u){
+  const get = async url => {
+    const r = await desk.childProcess.exec(`${CURL()} -sL -m 15 -A "Mozilla/5.0" -w "\\n%{http_code} %{url_effective}" "${url}"`, {timeout: 20000});
+    const out = String(r.stdout || ""), i = out.lastIndexOf("\n"), [code, last] = out.slice(i + 1).split(" ");
+    return {code: Number(code) || 0, last: last || url, text: out.slice(0, Math.max(0, i))};
+  };
+  let m = /^https:\/\/(?:job-boards|boards)(?:\.eu)?\.greenhouse\.io\/([A-Za-z0-9_-]+)\/jobs\/(\d+)/.exec(u); // EU boards too: the main API serves them
+  if (m){ const r = await get(`https://boards-api.greenhouse.io/v1/boards/${m[1]}/jobs/${m[2]}`); return r.code === 200 ? "open" : r.code === 404 ? "dead" : null; }
+  m = /^https:\/\/jobs(\.eu)?\.lever\.co\/([A-Za-z0-9_.-]+)\/([0-9a-f-]{36})/.exec(u);
+  if (m){ const r = await get(`https://api${m[1] || ""}.lever.co/v0/postings/${m[2]}/${m[3]}`); return r.code === 200 ? "open" : r.code === 404 ? "dead" : null; }
+  const r = await get(u);
+  if (r.code === 404 || r.code === 410) return "dead";
+  const path = x => String(x).replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+  if (path(r.last) !== path(u) && path(u).startsWith(path(r.last) + "/")) return "dead"; // sent up to a general jobs page
+  if (r.code !== 200) return null; // blocked, busy or down: the job stays and is checked again later
+  return CLOSED_RE.test(r.text.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ")) ? "dead" : "open";
+}
+// Routines run in a Claude cloud environment, and the Default one blocks job sites. The shortlist says so in its result
+// ("blocked"), and Today shows how to allow them once: Limited network access plus these job-board domains.
+const JOB_SITES = ["*.greenhouse.io", "*.lever.co", "*.ashbyhq.com", "*.myworkdayjobs.com", "*.myworkdaysite.com", "*.smartrecruiters.com", "*.workable.com", "*.jobvite.com", "*.icims.com", "*.recruitee.com", "*.teamtailor.com", "*.personio.de", "*.personio.com", "*.bamboohr.com", "*.breezy.hr", "*.applytojob.com", "*.rippling.com", "*.successfactors.com", "*.successfactors.eu"];
+let sitesCopied = "";
+function blockedShortlist(){ // the shortlist whose newest result says job sites are blocked
+  return routines.find(r => { const f = latestFor(r.key), e = f && entries.get(f.id); return e && !e.error && e.blocked === true; }) || null;
+}
+function sitesNoteHtml(r){
+  return `<div class="note"><p><b>Let your job shortlist open job sites.</b> Claude's cloud blocks job sites until you allow them, so your shortlist can't check that its jobs are still open.${canChat() ? " Worklaude hides the closed ones meanwhile." : ""} Allowing them takes 2 minutes, once:</p>
+    <ol class="steps"><li>Press <b>Open the routine</b>. On its page, open the menu next to its name and choose <b>Edit</b>.</li>
+      <li>Under Trigger, click the cloud icon with your environment's name (for example Default). Not there? Look under Advanced settings, then General.</li>
+      <li>Hover over that environment in the list and click the settings icon on its right.</li>
+      <li>Under Network access, choose <b>Limited</b> and keep <b>Allow package managers</b> ticked. Press <b>Copy the job sites</b> here and paste them into <b>Allowed domains</b>.</li>
+      <li>Press <b>Save changes</b>, then close the Edit box. Its next run can open job sites.</li></ol>
+    ${sitesCopied === "failed" ? `<p class="said">${JOB_SITES.join("<br>")}</p>` : ""}
+    <div class="links">${r.url ? claudeLink(r.url, "Open the routine", "btn primary") : ""}<button type="button" class="btn" data-act="copysites">${sitesCopied === "ok" ? "Copied" : "Copy the job sites"}</button></div></div>`;
+}
+// Routines made by an older version get newer instructions in place, once: same routine, same answers, only the
+// steps that changed. Version 2: the job shortlist lists jobs only from company job sites and checks they're still open
+// (it used to list jobs straight from search results, so many links were dead).
+const SHORTLIST_OLD_STEPS = `3. Search the web for postings that match, published in the last week. Run several searches (different wordings, and the local language if I'm not in an English-speaking country). Prefer the company's own careers page over job boards.
+4. Judge each posting from the search result itself (title, snippet, link). You may try opening a posting, but most websites are blocked here: if it won't open, don't retry and don't treat that as a failure, just rely on the search result. Skip anything that looks closed, old, or on my avoid list.
+5. Pick the best 5 to 10. If you find fewer, list what you found.
+`;
+const UPGRADE_ID = "checked-links";
+let upgrading = false;
+const upgTried = new Set(); // tried since the app opened: Drive refreshes every few minutes and must not retry each time
+async function upgradeShortlists(){
+  if (upgrading || ccHere !== "ok" || access !== "granted" || !canChat()) return;
+  const todo = routines.filter(r => r.feedBlock && (r.action === "fill" || r.action === "cover_letters" || /shortlist/.test(r.key)) && /\/routines\/trig_[A-Za-z0-9]+$/.test(r.url || "") && lsGet("upg:" + r.key) !== UPGRADE_ID && !upgTried.has(r.key));
+  const fresh = STARTER_PROMPTS["job-shortlist"], a = fresh.indexOf("3. Find postings"), b = fresh.indexOf("6. Reply with a numbered list");
+  if (!todo.length || a < 0 || b < a) return;
+  upgrading = true;
+  try {
+    const bin = await findClaude();
+    for (const r of todo){
+      const id = r.url.split("/").pop();
+      upgTried.add(r.key);
+      try {
+        const g = await remoteTrigger(bin, {action:"get", trigger_id:id}), t = g && (g.trigger || g);
+        const cfg = t && t.job_config ? JSON.parse(JSON.stringify(t.job_config)) : null;
+        const ev = cfg && cfg.ccr && (cfg.ccr.events || []).find(e => e && e.data && e.data.message && typeof e.data.message.content === "string" && e.data.message.content.includes(SHORTLIST_OLD_STEPS));
+        if (ev){
+          ev.data.message.content = ev.data.message.content.replace(SHORTLIST_OLD_STEPS, () => fresh.slice(a, b));
+          await remoteTrigger(bin, {action:"update", trigger_id:id, body:{job_config:cfg}});
+          lsSet("upgnote", "1");
+        }
+        lsSet("upg:" + r.key, UPGRADE_ID); // checked: upgraded now, or not one of ours
+      } catch (err){ if (/HTTP 404/.test(String(err && err.message))) lsSet("upg:" + r.key, UPGRADE_ID); } // deleted: nothing to do; else tried again the next time the app opens
+    }
+  } catch {}
+  upgrading = false;
+  render();
 }
 // Applying. A shortlist's Apply runs on the computer where it was pressed: this computer's Claude Code tailors your resume,
 // then drives this computer's Chrome through Claude's Chrome extension to fill each form and submit it. Forms where
@@ -1263,7 +1379,7 @@ function askedFor(id, sid){
 const doneFor = (id, items) => { const set = numsIn("applied", id); items.forEach(it => { if (DONE_STATUS.includes(it.status)) set.add(it.n); }); return set; };
 // Every job starts ticked, so Apply goes to all of them. Unticking one only leaves it out for now: no thumbs down, no
 // replacement, and it stays on the list to tick later. Kept per list on this computer.
-const tickable = (it, done, no, asked) => !done.has(it.n) && !no.has(it.n) && !asked.has(it.n) && it.status !== "skipped" && it.status !== "review" && !otherClaim(it);
+const tickable = (it, done, no, asked) => !done.has(it.n) && !no.has(it.n) && !asked.has(it.n) && it.status !== "skipped" && it.status !== "review" && !otherClaim(it) && !jobGone(it);
 function toggleTick(id, n){
   const off = numsIn("untick", id);
   off.has(n) ? off.delete(n) : off.add(n);
@@ -2448,7 +2564,7 @@ async function fetchLogo(domain){
 // Updates: the kit on GitHub has version.json. When its number is higher than this page's, Today shows how to update
 // the Worklaude you already have (same link, same app; routines, answers and Drive stay). Raise KIT_VERSION here and
 // "version" in version.json together, in the same push.
-const KIT_VERSION = 1, KIT_REPO = "JaimeJr1/worklaude-kit", KIT_FILE_URL = `https://github.com/${KIT_REPO}/blob/main/worklaude.html`;
+const KIT_VERSION = 2, KIT_REPO = "JaimeJr1/worklaude-kit", KIT_FILE_URL = `https://github.com/${KIT_REPO}/blob/main/worklaude.html`;
 const UPDATE_MSG = `Publish the attached file as a new version of my existing Worklaude artifact, exactly as it is: use the file itself, don't retype or change it. Find it with list_artifacts (its title is Worklaude) and republish that one; don't make a new artifact. Declare the mcp capability for "Google Drive" with the tools search_files, read_file_content, create_file and trash_file, for "Gmail" with list_labels, and for "Google Calendar" with list_calendars, plus the desktop capability. Keep it pinned.`;
 let kitNew = null, updCopied = ""; // kitNew: {version, what, message} from GitHub, only when it's newer than this page
 async function checkKitVersion(){ // at most twice a day
@@ -2470,14 +2586,17 @@ function setKitNew(v){
 function renderUpdate(){
   const box = $("update"), later = kitNew ? Number(lsGet("kitlater:" + kitNew.version) || 0) : 0;
   const show = !!kitNew && setupMode() !== "wizard" && Date.now() - later > 3*864e5;
-  box.hidden = !show;
-  setHtml(box, show ? `<div class="note"><p><b>A new version of Worklaude is out.</b>${kitNew.what ? " " + esc(kitNew.what) : ""}</p>
+  const upg = lsGet("upgnote") === "1" && setupMode() !== "wizard";
+  const blocked = setupMode() !== "wizard" ? blockedShortlist() : null;
+  box.hidden = !show && !upg && !blocked;
+  setHtml(box, (blocked ? sitesNoteHtml(blocked) : "") + (upg ? `<div class="note"><p><b>Your job shortlist got better.</b> From its next run it lists jobs only from the companies' own job sites, and every job is checked to be still open. Your answers stay as they were.</p>
+    <div class="links"><button type="button" class="textbtn" data-act="upgnoteok">OK</button></div></div>` : "") + (show ? `<div class="note"><p><b>A new version of Worklaude is out.</b>${kitNew.what ? " " + esc(kitNew.what) : ""}</p>
     <p>Updating takes about 3 minutes and keeps everything you've set up: routines, answers, your Drive folder, Chrome.</p>
     <ol class="steps"><li>Press <b>Download it</b>, then the download button at the top right of the file on that page.</li>
       <li>Press <b>Copy the message</b>. In the Claude app, start a new chat, drag <b>worklaude.html</b> from Downloads into it, paste the message and send it.</li>
       <li>Worklaude switches to the new version (or close and open it again). Press <b>Turn on full access</b>, then Allow.</li></ol>
     ${updCopied === "failed" ? `<p class="said">${esc(kitNew.message || UPDATE_MSG)}</p>` : ""}
-    <div class="links"><a class="btn primary" href="${KIT_FILE_URL}" target="_blank" rel="noopener">Download it</a><button type="button" class="btn" data-act="copyupdate">${updCopied === "ok" ? "Copied" : "Copy the message"}</button><button type="button" class="textbtn" data-act="laterupdate">Not now</button></div></div>` : "");
+    <div class="links"><a class="btn primary" href="${KIT_FILE_URL}" target="_blank" rel="noopener">Download it</a><button type="button" class="btn" data-act="copyupdate">${updCopied === "ok" ? "Copied" : "Copy the message"}</button><button type="button" class="textbtn" data-act="laterupdate">Not now</button></div></div>` : ""));
 }
 const TILE = ["#007aff","#af52de","#ff9500","#34c759","#ff2d55","#30b0c7"];
 function logoHtml(company, big){
@@ -3473,7 +3592,9 @@ function viewOf(x){
   const listId = sid || (f ? f.id : "");
   const applied = items.length ? doneFor(listId, items).size : 0;
   const asks = items.filter(it => it.question && !doneFor(listId, items).has(it.n) && !numsIn("answered", listId).has(it.n)).length + items.filter(it => it.status === "review").length;
-  return {r, f, e, status, ok, headline: applied ? `${applied} of ${items.length} applied` : headline, when, runUrl, sid, items, applied, listId,
+  if (items.length && isShortlist(r)) queueLinks(items); // checked before you open the list
+  const shown = items.length - (applied && isShortlist(r) ? items.filter(it => goneHere({r, listId}, it, doneFor(listId, items), askedFor(listId, sid))).length : 0);
+  return {r, f, e, status, ok, headline: applied ? `${applied} of ${shown} applied` : headline, when, runUrl, sid, items, applied, listId,
     needsYou: (items.length && (() => { const p = planOf({listId, sid, items}); return p.go.length + p.swap.length + asks > 0; })()) || (sid && unread(sid))};
 }
 function rowHtml(x){
@@ -3491,6 +3612,7 @@ function jobRow(v, it, done, no, asked, w){
     : now ? ` <span class="asked">${now}</span>` : it.status === "review" ? ` <span class="asked">Filled · check in Chrome</span>`
     : other ? ` <span class="asked" title="${esc(claimWhy(other))}">${esc(claimTag(other))}</span>`
     : asked.has(it.n) ? ` <span class="asked">${!fillsHere(v.r) && v.r.action === "cover_letters" ? "Drafting letter" : "Applying"}</span>` : it.status === "skipped" ? ` <span class="asked" style="color:var(--faint)">Skipped</span>`
+    : isShortlist(v.r) && jobGone(it) ? ` <span class="asked" style="color:var(--faint)">Closed</span>`
     : w && !w.known.includes(it.key) ? ` <span class="newtag">New</span>` : "";
   const body = `<span class="txt"><span class="pt">${esc(it.company)}${tag}</span><span class="pm">${esc([it.role, it.location].filter(Boolean).join(" · "))}</span>${it.fit || it.note ? `<span class="pf" title="${esc([it.fit, it.note].filter(Boolean).join(" · "))}">${esc(it.fit || it.note)}</span>` : ""}</span>`;
   const mine = numsIn("applied", id).has(it.n);
@@ -3528,7 +3650,11 @@ function jobRow(v, it, done, no, asked, w){
 function jobsHtml(v){
   if (!v.items.length) return "";
   const id = v.listId, done = doneFor(id, v.items), no = numsIn("nope", id), asked = askedFor(id, v.sid), w = swapWait(id);
-  const open = v.items.filter(it => !done.has(it.n)), shut = v.items.filter(it => done.has(it.n));
+  if (isShortlist(v.r)) queueLinks(v.items);
+  const gone = v.items.filter(it => goneHere(v, it, done, asked));
+  const open = v.items.filter(it => !done.has(it.n) && !gone.includes(it)), shut = v.items.filter(it => done.has(it.n));
+  const checking = isShortlist(v.r) && v.items.some(it => it.url && linkBusy.has(it.url));
+  const linkNote = gone.length || checking ? `<p class="sm">${checking ? "Checking that each job is still open… " : ""}${gone.length ? `${gone.length} closed job${gone.length === 1 ? "" : "s"} hidden: ${gone.length === 1 ? "its link no longer works" : "their links no longer work"}.` : ""}</p>` : "";
   let wait = "";
   if (w){
     const arrived = v.items.filter(it => !w.known.includes(it.key)).length, left = Math.max(0, w.k - arrived);
@@ -3538,15 +3664,15 @@ function jobsHtml(v){
   }
   const main = open.length || wait ? `<div class="group">${open.map(it => jobRow(v, it, done, no, asked, w)).join("")}${wait}</div>` : "";
   const app = shut.length ? `<div class="sechead"><p class="label">Applied (${shut.length})</p>${foldBtn("appliedjobs", "applied jobs")}</div>${isFolded("appliedjobs") ? "" : `<div class="group">${shut.map(it => jobRow(v, it, done, no, asked, w)).join("")}</div>`}` : "";
-  return main + app;
+  return linkNote + main + app;
 }
 const WHY_NOT = ["Wrong place", "Not my field", "Wrong level", "The company", "Pay"];
 const whyOf = id => String(drafts.get("why:" + id) || "").split(", ").filter(w => WHY_NOT.includes(w));
 function picksHtml(v){
   if (!v.items.length) return "";
   const id = v.listId, done = doneFor(id, v.items), total = v.items.length;
-  const left = v.items.filter(it => !done.has(it.n)).map(it => it.n);
-  if (!left.length) return `<p class="sm center">All ${total} marked applied ✓</p>${logHtml(v)}`;
+  const left = v.items.filter(it => !done.has(it.n) && !goneHere(v, it, done, askedFor(id, v.sid))).map(it => it.n);
+  if (!left.length) return v.items.some(it => !done.has(it.n)) ? `<p class="sm center">${done.size ? "The rest have" : "These jobs have all"} closed. Press Find more jobs for a fresh list.</p>${logHtml(v)}` : `<p class="sm center">All ${total} marked applied ✓</p>${logHtml(v)}`;
   const plan = planOf(v), busy = (!!v.sid && sending.has(v.sid)) || filling.has(id), g = plan.go.length, k = plan.swap.length, fill = fillsHere(v.r);
   const no = numsIn("nope", id), asked = askedFor(id, v.sid), open = v.items.filter(it => tickable(it, done, no, asked)).length, unticked = open - g;
   const tickBtn = open > 1 && !busy ? `<p class="sm center"><button type="button" class="foldbtn" data-act="tickall" data-key="${esc(id)}" data-on="${unticked ? 1 : 0}">${unticked ? "Tick all" : "Untick all"}</button>${unticked ? ` · ${unticked} unticked stay${unticked === 1 ? "s" : ""} here for later` : ""}</p>` : "";
@@ -3750,6 +3876,12 @@ document.addEventListener("click", async ev => {
       catch { updCopied = "failed"; }
       return render();
     }
+    if (act === "copysites"){ // the list is shown instead when the clipboard isn't allowed
+      try { await navigator.clipboard.writeText(JOB_SITES.join("\n")); sitesCopied = "ok"; setTimeout(() => { if (sitesCopied === "ok"){ sitesCopied = ""; render(); } }, 2500); }
+      catch { sitesCopied = "failed"; }
+      return render();
+    }
+    if (act === "upgnoteok"){ lsSet("upgnote", null); return render(); }
     if (act === "laterupdate"){ if (kitNew) lsSet("kitlater:" + kitNew.version, String(Date.now())); return render(); } // asks again in 3 days
     if (act === "star"){ lsSet("dream", lsGet("dream") === key ? null : key); render(); return; }
     if (act === "statsall"){ if (statsView) statsView.all = true; render(); return; }
@@ -3975,6 +4107,7 @@ function rebuildRoutines(){
     seen.add(k); out.push(c);
   }
   routines = out;
+  if (ccHere === "ok") upgradeShortlists();
 }
 async function readConfig(f){
   configs.set(f.id, null);

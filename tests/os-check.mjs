@@ -234,6 +234,21 @@ await check("Daily quote downloads", async () => {
   if (!(Array.isArray(q) && q[0] && q[0].q)) return {st: "WARN", detail: `the quote service didn't answer here (exit ${r.code}); the command itself ran`};
   return "got a quote";
 });
+await check("Job links: closed jobs are hidden, open pages stay", async () => {
+  const one = s => { const i = page.indexOf("\n" + s); return page.slice(i + 1, page.indexOf("\n", i + 1)); };
+  const at = page.indexOf("\nasync function checkLink(u){"), fn = page.slice(at + 1, page.indexOf("\n}\n", at) + 2);
+  const L = new Function("desk", "CURL", [one("const LINK_OK_RE"), one("const CLOSED_RE"), one("const linkOk"), fn, "return {LINK_OK_RE, linkOk, checkLink};"].join("\n"))(desk, P.CURL);
+  must(!L.LINK_OK_RE.test('https://example.com/a"&calc') && !L.LINK_OK_RE.test("https://example.com/%PATH%"), "a link with a quote or % would reach the command line");
+  must(!L.linkOk("https://localhost/x") && !L.linkOk("https://192.168.1.1/x") && !L.linkOk("https://printer.local/x") && L.linkOk("https://jobs.lever.co/a/b"), "local addresses must never be opened");
+  const gone = await L.checkLink("https://job-boards.greenhouse.io/worklaude-check-no-such-company/jobs/1");
+  const missing = await L.checkLink("https://github.com/worklaude-check-no-such-page");
+  const ok = await L.checkLink("https://github.com/");
+  if (gone === null && missing === null && ok === null) return {st: "WARN", detail: "the sites didn't answer here"};
+  must(gone === "dead", "a closed Greenhouse job came back " + gone);
+  must(missing === "dead", "a missing page came back " + missing);
+  must(ok === "open", "an open page came back " + ok);
+  return "closed Greenhouse job and missing page hidden, open page kept";
+});
 await check("Update check: version.json matches the page and downloads", async () => {
   const v = JSON.parse(fs.readFileSync(path.join(here, "..", "version.json"), "utf8"));
   const k = /const KIT_VERSION = (\d+), KIT_REPO = "([^"]+)"/.exec(page);

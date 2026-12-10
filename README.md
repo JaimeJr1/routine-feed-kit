@@ -51,6 +51,8 @@ On Windows:
 
 Open Worklaude (Dock or Launchpad on a Mac, Start menu on Windows) and follow its numbered steps. It installs Claude Code with you: you copy one line, paste it into Terminal (Mac) or PowerShell (Windows), and the app says exactly where to click. Then you fill in one form, and it creates your routines. When something needs fixing first, the step tells you what to do and shows **Check again**.
 
+**Let your job shortlist open job sites (2 minutes, once).** Routines run in Claude's cloud, which blocks job sites until you allow them. Without that, the shortlist can't check that its jobs are still open (Worklaude still checks each link on your computer and hides closed jobs). After its first run, Today shows **Let your job shortlist open job sites** with the steps: in the routine's Edit box, open its cloud environment's settings, choose **Limited** network access and paste the job sites Worklaude copies for you (Greenhouse, Lever, Ashby, Workday and other job boards) into **Allowed domains**.
+
 **Applying from this computer (5 minutes, once per computer).** If you picked the job shortlist, Today then shows the steps to apply from this computer: install Google Chrome if it isn't there, add Claude's Chrome extension (the button opens its page in the Chrome Web Store; choose **Add to Chrome**, then sign in to it with the same Claude account), pick your CV as a PDF, and check the copy of it Claude makes. Details are under **Applying** below.
 
 **Application answers.** The form has the questions application forms usually ask (contact, work authorization, availability and pay, education, experience, common questions), plus questions for your field. Software and CS jobs get a ready set; for any other job (aerospace, M&A, nursing…) the app does a quick web search on what those applications ask and adds those. Press **Fill in for me** to have Claude read your CV and your LinkedIn PDF (on your profile: More → Save to PDF) and fill in everything it finds; the empty ones are outlined so you only type what's left. Your answers are saved in your feed folder and every routine reads them, so no one asks you twice.
@@ -102,6 +104,8 @@ When a new version is out, Worklaude says **A new version of Worklaude is out** 
    > Publish the attached file as a new version of my existing Worklaude artifact, exactly as it is: use the file itself, don't retype or change it. Find it with list_artifacts (its title is Worklaude) and republish that one; don't make a new artifact. Declare the mcp capability for "Google Drive" with the tools search_files, read_file_content, create_file and trash_file, for "Gmail" with list_labels, and for "Google Calendar" with list_calendars, plus the desktop capability. Keep it pinned.
 
 4. Worklaude switches to the new version (or close and open it again). Press **Turn on full access**, then Allow.
+
+An update can also improve the routines Worklaude made for you, in place: the next time the app opens, it updates their instructions and keeps your answers. For example, version 2 makes the job shortlist check that every job is still open.
 
 Don't use the setup message from step 4 above to update: it makes a second Worklaude with a new link, and you'd install the app again.
 
