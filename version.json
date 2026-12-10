@@ -1,4 +1,4 @@
 {
-  "version": 2,
-  "what": "Job shortlists now check that each job is still open, and Worklaude hides any whose link stopped working."
+  "version": 3,
+  "what": "Worklaude now spots closed jobs on many more job sites, including Workday, SmartRecruiters, SAP SuccessFactors and pages in other languages, and marks any job it couldn't check."
 }

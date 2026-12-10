@@ -236,18 +236,26 @@ await check("Daily quote downloads", async () => {
 });
 await check("Job links: closed jobs are hidden, open pages stay", async () => {
   const one = s => { const i = page.indexOf("\n" + s); return page.slice(i + 1, page.indexOf("\n", i + 1)); };
-  const at = page.indexOf("\nasync function checkLink(u){"), fn = page.slice(at + 1, page.indexOf("\n}\n", at) + 2);
-  const L = new Function("desk", "CURL", [one("const LINK_OK_RE"), one("const CLOSED_RE"), one("const linkOk"), fn, "return {LINK_OK_RE, linkOk, checkLink};"].join("\n"))(desk, P.CURL);
-  must(!L.LINK_OK_RE.test('https://example.com/a"&calc') && !L.LINK_OK_RE.test("https://example.com/%PATH%"), "a link with a quote or % would reach the command line");
-  must(!L.linkOk("https://localhost/x") && !L.linkOk("https://192.168.1.1/x") && !L.linkOk("https://printer.local/x") && L.linkOk("https://jobs.lever.co/a/b"), "local addresses must never be opened");
+  const block = s => { const i = page.indexOf("\n" + s); return page.slice(i + 1, page.indexOf("\n}\n", i) + 2); };
+  const L = new Function("desk", "CURL", [one("const LINK_OK_RE"), one("const CLOSED_RE"), one("const ENTITIES"), block("function pageText(h){"), one("function curlUrl(u){"),
+    one("const linkOk"), block("function curlGet(url){"), block("async function checkLink(u){"), "return {linkOk, curlGet, checkLink, pageText, CLOSED_RE};"].join("\n"))(desk, P.CURL);
+  must(!L.linkOk("https://localhost/x") && !L.linkOk("https://192.168.1.1/x") && !L.linkOk("https://printer.local/x") && !L.linkOk("http://jobs.lever.co/a/b")
+    && !L.linkOk("https://me@jobs.lever.co/a") && L.linkOk("https://jobs.lever.co/a/b") && L.linkOk("https://jobs.dlr.de/job/K%C3%B6ln-(wmd)/1/"), "local addresses must never be opened, and job links with % or ( must be");
+  for (const t of ["Sie können diese Stelle nicht anzeigen, da sie derzeit nicht verfügbar ist.", "Cette offre n’est plus disponible.", "Esta oferta ya no está disponible.",
+    "There are currently no open position matching your search", "This job posting has closed."]) must(L.CLOSED_RE.test(t), "a closed job's words weren't spotted: " + t);
+  for (const t of ["Die Stelle ist in Teilzeit möglich, Homeoffice ist nicht verfügbar.", "Cette offre est ouverte aux personnes en situation de handicap.", "Apply now. This role closes on 31 January."])
+    must(!L.CLOSED_RE.test(t), "an open job's words were read as closed: " + t);
+  must(L.pageText('<p>nicht mehr verf&uuml;gbar</p><script>"no longer available"</script>') === "nicht mehr verfügbar", "page words are read wrong");
+  const odd = await L.curlGet('https://example.com/worklaude-check?a=%PATH%&b=$HOME&c="x"'); // no shell: nothing in a link is expanded or run
   const gone = await L.checkLink("https://job-boards.greenhouse.io/worklaude-check-no-such-company/jobs/1");
   const missing = await L.checkLink("https://github.com/worklaude-check-no-such-page");
   const ok = await L.checkLink("https://github.com/");
-  if (gone === null && missing === null && ok === null) return {st: "WARN", detail: "the sites didn't answer here"};
+  if (!odd.code && gone === null && missing === null && ok === null) return {st: "WARN", detail: "the sites didn't answer here"};
+  must(odd.last.includes("%PATH%") && odd.last.includes("$HOME") && odd.last.includes('"x"'), "a link reached curl changed: " + odd.last);
   must(gone === "dead", "a closed Greenhouse job came back " + gone);
   must(missing === "dead", "a missing page came back " + missing);
   must(ok === "open", "an open page came back " + ok);
-  return "closed Greenhouse job and missing page hidden, open page kept";
+  return "closed Greenhouse job and missing page hidden, open page kept, closed words read in 4 languages, links reach curl unchanged";
 });
 await check("Update check: version.json matches the page and downloads", async () => {
   const v = JSON.parse(fs.readFileSync(path.join(here, "..", "version.json"), "utf8"));
