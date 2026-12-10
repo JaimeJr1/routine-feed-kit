@@ -47,3 +47,8 @@ jobs:
         run: python tests/test_scanner.py
       - name: Read the public lists for real and print the counts (changes nothing, opens no job site)
         run: python scanner/find_jobs.py --status --data scan-data
+      - name: Read the lists for other fields for real too (mechanical, aerospace, finance)
+        shell: bash
+        run: |
+          echo '{"roles": "aerospace engineering or investment banking internships"}' > other-fields.json
+          python scanner/find_jobs.py --status --settings other-fields.json --data scan-data-other

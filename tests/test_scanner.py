@@ -225,6 +225,12 @@ class Answers(unittest.TestCase):
         F.configure({})                                    # languages not given: nothing is left out for its language
         self.assertFalse(F.other_language(german))
 
+    def test_a_language_can_be_listed_lower(self):
+        c = F.configure({"languages": "English, French", "lower_languages": ["fr"]})
+        self.assertEqual(c.lower, ["fr"])
+        self.assertIn("listed lower: titles in French", c.read)
+        self.assertEqual(F.configure({"languages": "English, French"}).lower, [])
+
     def test_avoid(self):
         self.assertEqual(F.parse_avoid("Acme, defense companies, unpaid roles and sales"), ["acme", "defense", "unpaid", "sales"])
         self.assertEqual(F.parse_avoid("nothing in particular"), [])
@@ -321,11 +327,178 @@ class Roles(unittest.TestCase):
         self.assertGreater(F.role_score("Product Manager Intern", "Product Management"), 0)
         self.assertGreater(F.role_score("Software Engineer Intern", "Software Engineering"), 0)
 
+    def test_aerospace(self):
+        c = F.configure({"roles": "aerospace engineer internship"})
+        self.assertEqual([n for n, _p in c.want], ["aerospace", "mechanical"])
+        aero = F.role_score("Aerospace Engineering Intern")
+        for title in ("Propulsion Engineering Intern (Summer 2027)", "Flight Test Engineer Intern", "GNC Engineering Intern", "Avionics Hardware Engineer Intern"):
+            self.assertGreater(F.role_score(title), F.role_score("Manufacturing Engineering Intern"), title)
+            self.assertGreaterEqual(aero, F.role_score(title), title)
+        self.assertGreater(F.role_score("Mechanical Engineering Intern"), 0)
+        for title in ("HDD Test Engineer Intern", "System Engineer Intern", "FPGA Design Engineer Intern", "AI/ML Intern - Vehicle Infotainment"):
+            self.assertEqual(F.role_score(title), 0, title)                                  # engineering, but not this kind
+        self.assertGreater(F.role_score("Engineering Intern", "Aerospace & Defense"), 0)       # the list files it under aerospace
+        for title in ("Quality Technician Intern", "Civil Engineering Intern", "Flight Software Engineer Intern", "Software Engineer Intern",
+                      "Electrical Engineering Intern", "Marketing Intern", "Supply Chain Intern - Space", "Investment Banking Summer Analyst"):
+            self.assertEqual(F.role_score(title), 0, title)
+
+    def test_mergers_and_acquisitions(self):
+        c = F.configure({"roles": "M&A analyst internship"})
+        self.assertEqual([n for n, _p in c.want], ["banking", "markets"])                    # deals first, investing lower down
+        for title in ("Mergers and Acquisitions Intern", "Investment Banking Summer Analyst", "2028 Investment Banking Summer Analyst",
+                      "Corporate Development Intern", "Private Equity Summer Analyst", "Equity Research Intern", "Capital Markets Intern"):
+            self.assertGreater(F.role_score(title), 0, title)                                # "analyst" is a business word too: it stays
+        self.assertGreater(F.role_score("M&A Analyst Intern"), F.role_score("Investment Banking Summer Analyst"))
+        self.assertGreater(F.role_score("Investment Banking Summer Analyst"), F.role_score("Equity Research Intern"))
+        self.assertGreater(F.role_score("2028 Summer Analyst", "Investment banking"), 0)
+        for title in ("Finance Intern", "Accounting Intern", "Wealth Management Intern", "Transaction Platform Software Engineer Intern",
+                      "Data Analyst Intern", "Business Analyst Intern", "Quantitative Trading Intern", "Software Engineer Intern", "Strategy Intern",
+                      "1L Summer Associate", "Summer Associate, Client Service, 2027", "Digital Asset Management Intern",
+                      "Post-Investments Technology Intern", "Technology Summer Analyst Intern - Application Development",
+                      "2027 Summer IT Operations & Asset Management Intern", "Real Estate Investment Accounting Intern"):
+            self.assertEqual(F.role_score(title), 0, title)
+        self.assertEqual(F.role_score("Client Advisor Intern", "Wealth management"), 0)
+        for title in ("2028 Investment Banking Summer Analyst", "Off-Cycle Analyst, M&A", "Spring Week 2027"):
+            self.assertTrue(F.INTERN.search(title), title)                                   # what banks call their internships
+        self.assertFalse(F.INTERN.search("Investment Banking Analyst"))                      # a full-time job
+
+    def test_any_other_field_is_typed_in(self):
+        F.configure({"roles": "nursing internship"})
+        for title in ("Nurse Intern", "Nursing Extern - Summer", "Student Nurse Intern"):
+            self.assertGreater(F.role_score(title), 0, title)
+        self.assertEqual(F.role_score("Software Engineer Intern"), 0)
+        c = F.configure({"roles": "marine biology research internship"})
+        self.assertIn("lower down", " ".join(c.read))
+        for title in ("Marine Science Intern", "Biology Intern", "Marine Biologist Intern"):  # part of what was typed: listed, lower down
+            self.assertGreater(F.role_score(title), 0, title)
+            self.assertLess(F.role_score(title), F.role_score("Marine Biology Research Intern"), title)
+        for title in ("Research Intern", "Marketing Intern", "Software Engineer Intern"):
+            self.assertEqual(F.role_score(title), 0, title)
+
+    def test_exact_role_words(self):
+        c = F.configure({"roles": "journalism internship", "role_include": ["editorial", "reporter"], "role_exclude": ["content"]})
+        for title in ("Editorial Intern", "Journalism Intern", "Staff Reporter Intern"):
+            self.assertGreater(F.role_score(title), 0, title)
+        self.assertEqual([t for t, _r in c.role_exclude], ["content"])
+        self.assertIn("content", [x for x in c.read if x.startswith("left out")][0])
+
+    def test_ready_made_fields(self):
+        self.assertEqual([n for n, _p in F.configure({"role_focus": ["engineering"]}).want], ["hardware", "aerospace", "mechanical"])
+        self.assertEqual([n for n, _p in F.configure({"role_focus": ["finance"]}).want], ["banking", "markets", "finance"])
+        self.assertGreater(F.role_score("Financial Analyst Intern"), 0)
+        self.assertEqual(F.role_score("Aerospace Engineering Intern"), 0)
+        self.assertEqual([n for n, _p in F.configure({"role_focus": ["software"]}).want], ["software"])
+
+    def test_each_field_gets_its_lists(self):
+        def lists(**kw):
+            return [n for n, _u in F.configure(kw).sources]
+        tech = lists(roles="software engineering internship")
+        self.assertIn("speedy", tech)
+        self.assertFalse(set(tech) & set(F.SMALL_LISTS))
+        aero = lists(roles="aerospace engineer internship")
+        self.assertEqual(aero, ["simplify", "vansh", "cooper", "tracker05", "thebargon"])    # no software-only lists
+        self.assertEqual(lists(roles="M&A analyst internship"), ["simplify", "vansh", "cooper", "sifter"])
+        self.assertEqual(lists(roles="nursing internship"), ["simplify", "vansh", "cooper"])
+        both = lists(roles="software engineering or investment banking internships")
+        self.assertTrue({"speedy", "sifter"} <= set(both))
+
+    def test_banks_hire_a_year_ahead(self):
+        c = F.configure({"roles": "investment banking internship", "graduation": "May 2029"})
+        self.assertIn("summer %d" % (c.year + 1), c.terms_low)                                 # the summer before graduating
+        c = F.configure({"roles": "investment banking internship", "graduation": "May 2029", "terms": ["Summer 2027"]})
+        self.assertEqual(c.terms, ["Summer 2027"])                                            # exact values win
+        self.assertEqual(len(F.configure({"roles": "software engineering internship", "graduation": "May 2029"}).terms), 3)
+
     def test_degree_and_year(self):
         self.assertEqual(F.configure({"degree": "MSc Robotics, Example University"}).degree, "masters")
         self.assertEqual(F.configure({"degree": "BSc Computer Science"}).degree, "undergrad")
         self.assertTrue(F.configure({"year_of_study": "First year"}).early)
         self.assertFalse(F.configure({"year_of_study": "Third year"}).early)
+
+
+MECH_LIST = """# Summer 2027 Mechanical Engineering Internships
+| | | |
+|---|---|---|
+| **[Drop Radar](#drop-radar)** | A forecast. | x |
+
+## Summer 2027  (3 employer-stated)
+| Company | Role | Category | Location | Skills | Posted | Apply |
+|---|---|---|---|---|---|---|
+| Orbit Works ✓ | Propulsion Engineering Intern (Summer 2027) 🆕 | Aerospace & Defense | Hawthorne, CA | CFD | Dec 01, 2026 | [Apply](https://job-boards.greenhouse.io/orbitworks/jobs/3001) |
+| Skyward Air | Structures Engineering Intern 🇺🇸 | Structures & Materials | Wichita, KS; Tulsa, OK | FEA | Dec 02, 2026 | [Apply](https://careers-skyward.icims.com/jobs/3002/job) |
+| Tiny Shop | Mechanical Design Intern 🛂 | Design & CAD | Reno, NV | CAD | Dec 03, 2026 | [Apply](https://tinyshop.example.com/careers/3003) |
+
+## Fall 2026  (1 employer-stated)
+| Company | Role | Category | Location | Skills | Posted | Apply |
+|---|---|---|---|---|---|---|
+| Keel Marine | Manufacturing Engineering Co-op | Manufacturing & Process | Mobile, AL | Lean | Sep 01, 2026 | [Apply](https://jobs.lever.co/keel/3004) |
+
+## Drop Radar
+| Company | Typical opening | Expected this cycle | Status |
+|---|---|---|---|
+| Orbit Works | Jun 11 | dropped Jun 11 | [open now](https://job-boards.greenhouse.io/orbitworks/jobs/9999) |
+"""
+MECH_LIST_2 = """| Company | Discipline | Position | Location | Status | Posted | First found | Last verified | Link |
+|---|---|---|---|---|---|---|---|---|
+| Glide Aero | Aerospace | Aerodynamics Intern - Summer 2027 | Los Angeles, CA | open | 2026-11-30 | 2026-11-30 | 2026-12-10 | <a href="https://jobs.lever.co/glide/3005">View job</a> |
+| Old Forge | Manufacturing | Mechanical Engineering Intern | Erie, PA | closed | 2026-08-31 | 2026-09-01 | 2026-12-10 | <a href="https://jobs.lever.co/oldforge/3006">View job</a> |
+"""
+BANK_LIST = """# Summer 2027 and 2028 finance internships, and first jobs
+## New this week (2)
+| Firm | Role | Location | Area | Class of | Opened | Apply by |
+|---|---|---|---|---|---|---|
+| Harbor Partners | [2028 Investment Banking Summer Analyst](https://harbor.wd1.myworkdayjobs.com/careers/job/NC/IB-Summer-Analyst_R4001) | Charlotte, NC | Investment banking | 2029 | Dec 8, 2026 | Rolling |
+
+## Summer 2027 finance internships (2)
+| Firm | Role | Location | Area | Class of | Apply by |
+|---|---|---|---|---|---|
+| Quay Advisors | [M&A Summer Analyst Intern](https://job-boards.greenhouse.io/quay/jobs/4002) | Chicago, IL | Investment banking | 2028 | Rolling |
+| Ledger Bank | [Wealth Management Intern](https://ledgerbank.example.com/jobs/4003) | Boston, MA | Wealth management | 2028, 2029 | Dec 31, 2026 |
+
+## Summer 2028 finance internships (1)
+| Firm | Role | Location | Area | Class of | Apply by |
+|---|---|---|---|---|---|
+| Harbor Partners | [2028 Investment Banking Summer Analyst](https://harbor.wd1.myworkdayjobs.com/careers/job/NC/IB-Summer-Analyst_R4001) | Charlotte, NC | Investment banking | 2029 | Rolling |
+
+## Open to sophomores, class of 2029 (1)
+| Firm | Role | Location | Area | Class of | Apply by |
+|---|---|---|---|---|---|
+| Harbor Partners | [2028 Investment Banking Summer Analyst](https://harbor.wd1.myworkdayjobs.com/careers/job/NC/IB-Summer-Analyst_R4001) | Charlotte, NC | Investment banking | 2029 | Rolling |
+
+## Full-time roles for new graduates (1)
+| Firm | Role | Location | Area | Class of | Apply by |
+|---|---|---|---|---|---|
+| Quay Advisors | [Investment Banking Analyst](https://job-boards.greenhouse.io/quay/jobs/4004) | Chicago, IL | Investment banking | 2027 | Rolling |
+"""
+
+
+class Lists(unittest.TestCase):
+    """The lists for mechanical, aerospace and finance internships, in the shape they are written in."""
+    def setUp(self):
+        F.configure({})
+
+    def test_mechanical_list(self):
+        recs, flags = F.parse_source("tracker05", MECH_LIST.encode("utf-8"))
+        self.assertEqual([r["company"] for r in recs], ["Orbit Works", "Skyward Air", "Keel Marine"])     # the heading tables are not rows
+        self.assertEqual(F.LEFT_OUT["tracker05"], 1)                    # a link to a site that is not a known job board is not used
+        first = recs[0]
+        self.assertEqual((first["title"], first["cat"], first["terms"]), ("Propulsion Engineering Intern (Summer 2027)", "Aerospace & Defense", ["Summer 2027"]))
+        self.assertEqual(recs[1]["locs"], ["Wichita, KS", "Tulsa, OK"])
+        self.assertEqual(recs[2]["terms"], ["Fall 2026"])
+        self.assertEqual(sorted(f for _c, _t, f in flags), ["h1b", "list: citizenship", "list: no sponsorship"])
+        self.assertTrue(first["posted"])
+
+    def test_second_mechanical_list(self):
+        recs, _flags = F.parse_source("thebargon", MECH_LIST_2.encode("utf-8"))
+        self.assertEqual([(r["company"], r["cat"], r["url"]) for r in recs], [("Glide Aero", "Aerospace", "https://jobs.lever.co/glide/3005")])   # closed rows are left out
+
+    def test_finance_list(self):
+        recs, _flags = F.parse_source("sifter", BANK_LIST.encode("utf-8"))
+        self.assertEqual([(r["company"], r["terms"], r["classes"]) for r in recs],
+                         [("Quay Advisors", ["Summer 2027"], [2028]), ("Harbor Partners", ["Summer 2028"], [2029])])   # once each, no full-time jobs
+        self.assertEqual(F.LEFT_OUT["sifter"], 1)
+        self.assertEqual(recs[0]["cat"], "Investment banking")
+        self.assertEqual(F.form_type(recs[1]["url"]), ("Workday", True))
 
 
 SIMPLIFY = [  # the shape of the public lists' rows
@@ -355,6 +528,31 @@ def fake_fetch(url, accept="application/json", timeout=10, tries=2, limit=0):
             return 404, b""
         return 200, json.dumps({"content": "<p>%s</p><p>%s</p>" % (BODY[jid], FILLER * 3), "first_published": "2026-12-09T10:00:00Z", "questions": []}).encode()
     return 404, b""
+
+
+BODY.update({"3001": "Join our propulsion team for the summer.", "4002": "Join our mergers and acquisitions team for the summer.",
+             "5001": "Join our avionics team for the summer."})
+
+
+def field_fetch(url, accept="application/json", timeout=10, tries=2, limit=0):
+    """The internet for someone outside software: the mechanical and finance lists, one company's job board, one careers page."""
+    if "Tracker05" in url:
+        return 200, MECH_LIST.encode("utf-8")
+    if "thebargon" in url:
+        return 200, MECH_LIST_2.encode("utf-8")
+    if "sifterfinance" in url:
+        return 200, BANK_LIST.encode("utf-8")
+    if url.endswith("/v1/boards/vegalaunch"):
+        return 200, b'{"name": "Vega Launch"}'
+    if url.endswith("/v1/boards/vegalaunch/jobs"):
+        jobs = [{"title": "Avionics Engineering Intern", "location": {"name": "Long Beach, CA"}, "first_published": "2026-12-05T10:00:00Z",
+                 "absolute_url": "https://job-boards.greenhouse.io/vegalaunch/jobs/5001"},
+                {"title": "Senior Propulsion Engineer", "location": {"name": "Long Beach, CA"}, "first_published": "2026-12-05T10:00:00Z",
+                 "absolute_url": "https://job-boards.greenhouse.io/vegalaunch/jobs/5002"}]
+        return 200, json.dumps({"jobs": jobs}).encode()
+    if "icims.com" in url:
+        return 200, ("<html><body><h1>Structures Engineering Intern</h1><p>%s</p></body></html>" % (FILLER * 12)).encode()
+    return fake_fetch(url, accept, timeout, tries, limit)
 
 
 class WholeRun(unittest.TestCase):
@@ -472,6 +670,46 @@ class WholeRun(unittest.TestCase):
         self.assertIn("NO NETWORK", text)
         self.assertIn("boards-api.greenhouse.io", text)
         self.assertNotIn("Sponsorship stated: yes", text)                         # nothing was read, so nothing is claimed
+
+    def test_aerospace_with_named_companies(self):
+        F.fetch = field_fetch
+        person = dict(US_CITIZEN, roles="aerospace engineer internship", locations="anywhere in the US", terms=["Summer 2027"],
+                      companies=["Vega Launch", "Big Prime Aerospace"])
+        code, text = self.run_scan(person, "--extra", "0")
+        self.assertEqual(code, 0, text)
+        got = self.companies()
+        self.assertEqual(set(got), {"Orbit Works", "Vega Launch", "Skyward Air"})   # the list's rows, and the internship on the named company's board
+        self.assertEqual(got[-1], "Skyward Air")                                     # behind a sign-in: listed last, to fill a short batch
+        self.assertIn("NEEDS SIGN-IN OR UNKNOWN FORM (1)", text)
+        self.assertIn("Companies you named: 2. 1 have a job board the scanner can read whole", text)
+        self.assertIn("1 do not (they hire through a sign-in site or their own site), so open their careers pages yourself: Big Prime Aerospace.", text)
+        self.assertRegex(text, r"THIN COVERAGE: only 4 open internships that fit your roles, places and dates \(3 with no sign-in, 1 behind")
+        self.assertIn("tracker05 3 (", text)
+        self.assertIn("1 links to other sites not used", text)
+        self.assertIn("another term or year 1", text)                               # the fall co-op
+        self.assertIn("closed 1", text)                                              # the posting its board no longer has
+        self.assertNotIn("startups", text)
+        self.assertNotIn("Senior Propulsion Engineer", text)                         # internships only
+
+    def test_mergers_and_acquisitions_says_how_little_there_is(self):
+        F.fetch = field_fetch
+        person = dict(US_CITIZEN, roles="M&A analyst internship", locations="anywhere in the US", terms=["Summer 2027", "Summer 2028"])
+        code, text = self.run_scan(person)
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.companies(), ["Quay Advisors"])
+        self.assertIn("another graduating class 1", text)                           # the list says class of 2029, this person graduates in 2028
+        self.assertRegex(text, r"THIN COVERAGE: only 1 open internship that fits your roles, places and dates \(1 with no sign-in, 0 behind")
+        self.assertIn("Many employers post only on Workday or their own sign-in sites", text)
+        self.assertNotIn("Investment Banking Analyst\n", text)                      # the list's full-time jobs are not read
+
+    def test_a_field_with_nothing_says_so(self):
+        person = dict(US_CITIZEN, roles="nursing internship", locations="anywhere in the US", terms=["Summer 2027"])
+        code, text = self.run_scan(person)
+        self.assertEqual((code, self.companies()), (0, []))
+        self.assertIn("THIN COVERAGE: no open internship that fits your roles, places and dates in the 8 postings the scanner could look through", text)
+        self.assertIn("NOTHING LEFT IN THE QUEUE", text)
+        code, text = self.run_scan(person, "--status")
+        self.assertIn("THIN COVERAGE: no open internship", text)
 
     def test_again_and_bad_settings(self):
         code, text = self.run_scan({}, "--again")
@@ -592,13 +830,25 @@ class Kit(unittest.TestCase):
             self.assertIn(flag, prompt)
             self.assertIn('"%s"' % flag, src)
         for key in ("roles", "locations", "avoid", "sponsorship", "work_authorization", "visa_status", "citizenship", "graduation",
-                    "degree", "year_of_study", "languages", "start", "needs_sponsorship", "us_citizen", "grad_year", "terms", "reads"):
+                    "degree", "year_of_study", "languages", "start", "needs_sponsorship", "us_citizen", "grad_year", "terms", "reads",
+                    "companies", "role_include", "role_exclude"):
             self.assertIn('"%s"' % key, prompt)
             self.assertIn('"%s"' % key, src)
-        for said in ("RUN AGAIN", "NO NETWORK", "SCAN MEMORY", "NOT CHECKED", "COULD NOT READ", "Your settings", "last_batch_items.json"):
+        for said in ("RUN AGAIN", "NO NETWORK", "SCAN MEMORY", "NOT CHECKED", "COULD NOT READ", "Your settings", "last_batch_items.json", "THIN COVERAGE"):
             self.assertIn(said, prompt)
             self.assertIn(said, src)
         self.assertNotIn("<<", prompt.split("STEPS", 1)[1])                      # the page refuses a prompt with an unfilled part
+        self.assertIn("internships, co-ops and student placements only", prompt)
+
+    def test_routines_made_by_the_last_version_are_brought_up_to_date(self):
+        page = kit_file("worklaude.html")
+        old = page.split("const SHORTLIST_V5_STEPS = `", 1)[1].split("`;", 1)[0]     # steps 3 to 5 as version 5 wrote them
+        self.assertTrue(old.startswith("3. FIRST, before any web search") and old.rstrip().endswith("never list more than 40 jobs in all."))
+        self.assertNotIn("THIN COVERAGE", old)
+        self.assertNotIn(old, self.prompts()[0])                                  # today's steps are not the old ones
+        self.assertIn("[SHORTLIST_V5_STEPS, SHORTLIST_V2_STEPS, SHORTLIST_OLD_STEPS]", page)
+        for bad in ("${", "\\"):
+            self.assertNotIn(bad, old)
 
     def test_the_example_settings_are_read(self):
         c = F.configure(json.loads(kit_file("scanner", "scanner-settings.example.json")))

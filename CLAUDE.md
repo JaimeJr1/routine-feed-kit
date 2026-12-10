@@ -28,4 +28,8 @@ Keep messages short and plain. They may not be technical.
 - Someone who needs no sponsorship must never have a job dropped for "no sponsorship". Someone who never said keeps those jobs, marked to double-check.
 - Keep it polite: a plain User-Agent that says it's a script, back off when a site answers 403 or 429, public pages only, never sign in, never try to get past a bot check. Workday refuses scripts at random: those jobs are listed as not checked, for a person to open.
 - It only finds jobs. It never fills in or submits an application.
+- Internships only (co-ops and student placements count). Full-time search is a separate piece of work, not a setting here.
+- Any field. What a person is looking for comes from their settings: the roles they typed, `role_include`, `role_exclude`, `role_focus` and `companies`. Never put one person's field in the file. The ready-made kinds of work (`FAM`) only add title words for common fields; a field with no entry there still works through the typed words.
+- Lists are per kind of work (`sources_for`). Add a list only after fetching it and reading its rows: it must exist, parse, and link straight to employers' job pages (not to a site that copies job ads). From a small or new list, use only links to known job-board sites (`SMALL_LISTS`), and say how many other links were left out.
+- When little fits, say so with the numbers (`coverage_lines`, the "THIN COVERAGE" line). Never print a short or empty batch without the reason, and never fill it with other kinds of jobs.
 - Run `python3 tests/test_scanner.py` before every push. The routine's steps live in `starter-routines.md` and in `STARTER_PROMPTS` in the page; the test fails if the two differ.
