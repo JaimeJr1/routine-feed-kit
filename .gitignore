@@ -1,0 +1,9 @@
+# What the job scanner saves when it is run from this folder (your own settings and results)
+scanner/scanner-settings.json
+scanner/state.json
+scanner/last_batch.md
+scanner/last_batch_items.json
+scanner/last_dropped.md
+scanner/cache/
+scanner/batches/
+__pycache__/

@@ -18,3 +18,14 @@ Keep messages short and plain. They may not be technical.
 
    Gmail and Google Calendar are only checked by the setup screens when a routine needs them; a missing connector there doesn't stop the page.
 4. **Finish** with the link and one line: "Open it, click Install as app, then follow the numbered steps in the app."
+
+## The job scanner (for changes to this kit)
+
+`scanner/find_jobs.py` is what the job shortlist routine runs first: step 3 of its instructions downloads the file from this repository's `main` branch on every run, so a push here changes what everyone's routine runs. When you change it:
+
+- Keep it one file, standard library only, working on macOS, Windows and Linux (Python 3.8 or newer).
+- No personal settings in the file. Everything about a person comes from their settings file (`scanner-settings.json` or `--settings`), in their own words.
+- Someone who needs no sponsorship must never have a job dropped for "no sponsorship". Someone who never said keeps those jobs, marked to double-check.
+- Keep it polite: a plain User-Agent that says it's a script, back off when a site answers 403 or 429, public pages only, never sign in, never try to get past a bot check. Workday refuses scripts at random: those jobs are listed as not checked, for a person to open.
+- It only finds jobs. It never fills in or submits an application.
+- Run `python3 tests/test_scanner.py` before every push. The routine's steps live in `starter-routines.md` and in `STARTER_PROMPTS` in the page; the test fails if the two differ.

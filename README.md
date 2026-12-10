@@ -93,6 +93,31 @@ Every job goes in your application log (`~/.worklaude/applications.csv` unless y
 
 **Applications list and stats (optional, off by default).** If you keep a CSV log of your applications, ask Claude to set `APPLICATIONS_CSV` in the page to its path and publish again. It needs the columns `company`, `role`, `status`, `applied_date`, `role_type` and `job_url` (and optionally `needs_from_you`). The "Waiting on you" buttons (Done, Submitted, Skip) edit that file directly; a dated backup is saved next to it first each day. Statuses it understands: `submitted`, `received`, `rejected`, `assessment`, `interview`, `ready for review`. The file is read on the computer that has it. Worklaude there also keeps one compressed copy of it (with `outreach.csv` and `outreach_messages.md`) in the feed folder in your Google Drive, so the app on your other computers shows the same lists. Buttons pressed on those computers save each change in that folder, and the computer with the log makes it the next time Worklaude is open there. Jobs you turn down on a shortlist are also added to `job_dislikes.md` next to it, so the routine can read it and skip roles like those. If an `outreach.csv` and `outreach_messages.md` sit next to it (as an outreach routine might write them), an Outreach section shows each contact (also on the outreach routine's own screen) with Send message (opens a LinkedIn message with the text typed in; you press Send), Copy note & connect and Mark sent buttons. Photos placed in an `outreach_photos` folder next to it, named after the LinkedIn profile (`<name>.jpg` from linkedin.com/in/<name>), show on the cards and are deleted once that person is sent or dismissed. Every section can be hidden with its Hide button. With it on, the page also shows companies with their logos (fetched from Google's icon service, which sees each company's website name), a daily quote from ZenQuotes, and a streak of the days you opened the app. Tap "Welcome" to set your name.
 
+## The job scanner
+
+The job shortlist starts every run with `scanner/find_jobs.py`: one Python file, with nothing to install. The routine downloads it from this repository on each run, so fixes reach you without updating Worklaude. The scanner:
+
+1. Downloads the public lists of open internships kept on GitHub, and looks through the Greenhouse, Lever and Ashby job boards of the companies on them.
+2. Keeps the internships that fit your roles, places and start term, and leaves out the ones you already saw, applied to or turned down.
+3. Checks through its job board that each one is still open, then reads its wording against your answers: sponsorship, citizenship, graduation date, degree level and language.
+4. Prints the next batch: up to 30 jobs with no sign-in, plus up to 10 that need one. The routine lists that whole batch, and searches the web only for what the scanner could not fill.
+
+It works from your own setup answers ("Do you need visa sponsorship, now or later? Where?" and the rest). If you need no sponsorship, no job is left out for saying it doesn't sponsor. If you never answered, those jobs stay on the list with a note to read them. The top of every batch says how your answers were read, so a wrong reading shows.
+
+The scanner is polite. It says plainly that it's a script, reads only public pages, never signs in and never tries to get past a bot check. A site that refuses is left alone for the rest of the run. Workday refuses scripts at random, so some Workday jobs are listed as **Not checked** for you to open yourself. The lists it reads are internship lists; for other kinds of jobs the routine searches the web, as it did before.
+
+**Running it yourself (optional).** You need Python 3.8 or newer on a Mac, Windows or Linux computer. Copy `scanner/scanner-settings.example.json` to `scanner/scanner-settings.json`, replace the example answers with yours (every value is optional), then run:
+
+```bash
+python3 scanner/find_jobs.py
+```
+
+On Windows: `py -3 scanner\find_jobs.py`. It reads `applications.csv` and `job_dislikes.md` from `~/.worklaude` when they're there, so it never lists a job from your log, and it saves what it has checked next to itself. `--status` prints the counts, `--again` prints the last batch again, and `--help` lists the rest. On a Mac with Python from python.org, if it says Python has no certificates, run **Install Certificates.command** in the Python folder in Applications.
+
+The settings file takes your own words (`roles`, `locations`, `avoid`, `sponsorship`, `work_authorization`, `visa_status`, `citizenship`, `graduation`, `degree`, `year_of_study`, `languages`, `start`) and, where the words could be read two ways, exact values that win over them: `needs_sponsorship` (`true`, `false`, or one value each for `us`, `uk`, `eu`, `ca` and `other`), `us_citizen`, `us_permanent_resident`, `grad_year`, `terms`, `reads`, `degree_level`, `sponsorship_must_be_stated_in`, `role_focus`, `favorite_places`, `never_companies`, `count`, `extra`, `startup_share` and `applications_csv`.
+
+To check the scanner on your computer: `python3 tests/test_scanner.py` (no network needed).
+
 ## Updating (3 minutes)
 
 When a new version is out, Worklaude says **A new version of Worklaude is out** at the top of Today (it checks this page about twice a day). Updating keeps everything: your routines, answers, Drive folder, Claude Code and Chrome.
@@ -105,7 +130,7 @@ When a new version is out, Worklaude says **A new version of Worklaude is out** 
 
 4. Worklaude switches to the new version (or close and open it again). Press **Turn on full access**, then Allow.
 
-An update can also improve the routines Worklaude made for you, in place: the next time the app opens, it updates their instructions and keeps your answers. For example, version 2 makes the job shortlist check that every job is still open.
+An update can also improve the routines Worklaude made for you, in place: the next time the app opens, it updates their instructions and keeps your answers. For example, version 2 makes the job shortlist check that every job is still open, and version 5 makes it start with the job scanner.
 
 Don't use the setup message from step 4 above to update: it makes a second Worklaude with a new link, and you'd install the app again.
 
@@ -114,4 +139,6 @@ Don't use the setup message from step 4 above to update: it makes a second Workl
 - `worklaude.html`: the page, with the setup screens.
 - `version.json`: the version number Worklaude checks to say an update is out. Raise it together with `KIT_VERSION` in the page.
 - `starter-routines.md` and `feed-block.txt`: the starter routines' instructions and the feed step every routine ends with. The page keeps an exact copy of both; change them together.
+- `scanner/find_jobs.py` and `scanner/scanner-settings.example.json`: the job scanner the shortlist runs first, and an example of its settings.
+- `tests/test_scanner.py`: the scanner's checks (wording about sponsorship, citizenship and graduation, places, roles, whole runs). `tests/os-check.mjs`: the page's checks.
 - `CLAUDE.md`: what Claude does if you ask it to set up the feed instead of pasting the message above.

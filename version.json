@@ -1,4 +1,4 @@
 {
-  "version": 4,
-  "what": "Apply checks each job is still open right before it starts, closed jobs stay hidden even after you pressed Apply, and every job shortlist now applies on your computer, where Claude reads each posting and skips jobs whose work-authorization rules you don't meet."
+  "version": 5,
+  "what": "Your job shortlist now starts with a job scanner. It reads the public lists of open internships and company job boards, checks that every posting is still open, reads its sponsorship, citizenship and graduation wording against your answers, and lists up to 30 jobs a run instead of 5 to 10."
 }
