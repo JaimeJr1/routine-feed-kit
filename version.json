@@ -1,4 +1,4 @@
 {
-  "version": 6,
-  "what": "The job scanner now works for fields other than software. It has lists for mechanical and aerospace engineering and for finance, reads the job boards of the employers in your field, and for any other field looks for the roles you typed. When few internships in a field are posted where it can read them, it says so with the number instead of showing a short list with no reason."
+  "version": 7,
+  "what": "Setup asks which employers you want to work for, and your shortlist looks at them first. When few internships in your field are posted where Worklaude can read them, a note above the list says so and names the employers it could not read. The setup card says how many jobs a shortlist brings."
 }

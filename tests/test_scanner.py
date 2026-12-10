@@ -846,9 +846,17 @@ class Kit(unittest.TestCase):
         self.assertTrue(old.startswith("3. FIRST, before any web search") and old.rstrip().endswith("never list more than 40 jobs in all."))
         self.assertNotIn("THIN COVERAGE", old)
         self.assertNotIn(old, self.prompts()[0])                                  # today's steps are not the old ones
-        self.assertIn("[SHORTLIST_V5_STEPS, SHORTLIST_V2_STEPS, SHORTLIST_OLD_STEPS]", page)
+        last = page.split("const SHORTLIST_V6_STEPS = `", 1)[1].split("`;", 1)[0]    # steps 3 to 5 as version 6 wrote them
+        self.assertTrue(last.startswith("3. FIRST, before any web search") and last.rstrip().endswith("never list more than 40 jobs in all."))
+        self.assertIn("THIN COVERAGE", last)
+        self.assertNotIn(last, self.prompts()[0])
+        self.assertNotEqual(last, old)
+        self.assertIn("[SHORTLIST_V6_STEPS, SHORTLIST_V5_STEPS, SHORTLIST_V2_STEPS, SHORTLIST_OLD_STEPS]", page)
+        today = self.prompts()[0]                                                 # what the page swaps in: today's steps 3 to 5
+        self.assertLess(today.index("3. FIRST, before any web search"), today.index("6. Reply with a numbered list"))
         for bad in ("${", "\\"):
             self.assertNotIn(bad, old)
+            self.assertNotIn(bad, last)
 
     def test_the_example_settings_are_read(self):
         c = F.configure(json.loads(kit_file("scanner", "scanner-settings.example.json")))
