@@ -91,8 +91,23 @@ Every job goes in your application log (`~/.worklaude/applications.csv` unless y
 
 **Applications list and stats (optional, off by default).** If you keep a CSV log of your applications, ask Claude to set `APPLICATIONS_CSV` in the page to its path and publish again. It needs the columns `company`, `role`, `status`, `applied_date`, `role_type` and `job_url` (and optionally `needs_from_you`). The "Waiting on you" buttons (Done, Submitted, Skip) edit that file directly; a dated backup is saved next to it first each day. Statuses it understands: `submitted`, `received`, `rejected`, `assessment`, `interview`, `ready for review`. The file is read on the computer that has it. Worklaude there also keeps one compressed copy of it (with `outreach.csv` and `outreach_messages.md`) in the feed folder in your Google Drive, so the app on your other computers shows the same lists. Buttons pressed on those computers save each change in that folder, and the computer with the log makes it the next time Worklaude is open there. Jobs you turn down on a shortlist are also added to `job_dislikes.md` next to it, so the routine can read it and skip roles like those. If an `outreach.csv` and `outreach_messages.md` sit next to it (as an outreach routine might write them), an Outreach section shows each contact (also on the outreach routine's own screen) with Send message (opens a LinkedIn message with the text typed in; you press Send), Copy note & connect and Mark sent buttons. Photos placed in an `outreach_photos` folder next to it, named after the LinkedIn profile (`<name>.jpg` from linkedin.com/in/<name>), show on the cards and are deleted once that person is sent or dismissed. Every section can be hidden with its Hide button. With it on, the page also shows companies with their logos (fetched from Google's icon service, which sees each company's website name), a daily quote from ZenQuotes, and a streak of the days you opened the app. Tap "Welcome" to set your name.
 
+## Updating (3 minutes)
+
+When a new version is out, Worklaude says **A new version of Worklaude is out** at the top of Today (it checks this page about twice a day). Updating keeps everything: your routines, answers, Drive folder, Claude Code and Chrome.
+
+1. Download `worklaude.html` again (open the file in this repo, then the download button).
+2. In the Claude app, start a new chat and drag `worklaude.html` from Downloads into the message box.
+3. Paste this message and send it (the app's **Copy the message** button copies the same one):
+
+   > Publish the attached file as a new version of my existing Worklaude artifact, exactly as it is: use the file itself, don't retype or change it. Find it with list_artifacts (its title is Worklaude) and republish that one; don't make a new artifact. Declare the mcp capability for "Google Drive" with the tools search_files, read_file_content, create_file and trash_file, for "Gmail" with list_labels, and for "Google Calendar" with list_calendars, plus the desktop capability. Keep it pinned.
+
+4. Worklaude switches to the new version (or close and open it again). Press **Turn on full access**, then Allow.
+
+Don't use the setup message from step 4 above to update: it makes a second Worklaude with a new link, and you'd install the app again.
+
 ## Files
 
 - `worklaude.html`: the page, with the setup screens.
+- `version.json`: the version number Worklaude checks to say an update is out. Raise it together with `KIT_VERSION` in the page.
 - `starter-routines.md` and `feed-block.txt`: the starter routines' instructions and the feed step every routine ends with. The page keeps an exact copy of both; change them together.
 - `CLAUDE.md`: what Claude does if you ask it to set up the feed instead of pasting the message above.

@@ -466,6 +466,7 @@ main.fold-streak .sk-head,main.fold-waiting .wtitle{font-size:inherit}
 
   <div id="notice"></div>
   <div id="access" hidden></div>
+  <div id="update" hidden></div>
   <section class="setup" id="setup" hidden aria-live="polite"></section>
   <div class="sechead" id="feedhead"></div>
   <section class="feed" id="feed" aria-live="polite"></section>
@@ -783,6 +784,7 @@ async function checkAccess(){
     findRuns();
     checkClaudeHere();
     checkChromeHere();
+    checkKitVersion();
   }
   if (changed) render();
 }
@@ -2443,6 +2445,40 @@ async function fetchLogo(domain){
   } catch {}
   logoBusy.delete(domain);
 }
+// Updates: the kit on GitHub has version.json. When its number is higher than this page's, Today shows how to update
+// the Worklaude you already have (same link, same app; routines, answers and Drive stay). Raise KIT_VERSION here and
+// "version" in version.json together, in the same push.
+const KIT_VERSION = 1, KIT_REPO = "JaimeJr1/worklaude-kit", KIT_FILE_URL = `https://github.com/${KIT_REPO}/blob/main/worklaude.html`;
+const UPDATE_MSG = `Publish the attached file as a new version of my existing Worklaude artifact, exactly as it is: use the file itself, don't retype or change it. Find it with list_artifacts (its title is Worklaude) and republish that one; don't make a new artifact. Declare the mcp capability for "Google Drive" with the tools search_files, read_file_content, create_file and trash_file, for "Gmail" with list_labels, and for "Google Calendar" with list_calendars, plus the desktop capability. Keep it pinned.`;
+let kitNew = null, updCopied = ""; // kitNew: {version, what, message} from GitHub, only when it's newer than this page
+async function checkKitVersion(){ // at most twice a day
+  if (!canChat() || access !== "granted") return;
+  let saved = null; try { saved = JSON.parse(lsGet("kitcheck") || "null"); } catch {}
+  if (saved && saved.x && Date.now() - saved.at < 12*36e5) return setKitNew(saved.x);
+  try {
+    const r = await desk.childProcess.exec(`${CURL()} -sf -m 10 https://raw.githubusercontent.com/${KIT_REPO}/main/version.json`, {timeout: 15000});
+    const x = JSON.parse(r.stdout);
+    const v = {version: Number(x.version) || 0, what: typeof x.what === "string" ? x.what.slice(0, 300) : "", message: typeof x.message === "string" ? x.message.slice(0, 2000) : ""};
+    lsSet("kitcheck", JSON.stringify({at: Date.now(), x: v}));
+    setKitNew(v);
+  } catch {}
+}
+function setKitNew(v){
+  const next = v && v.version > KIT_VERSION ? v : null;
+  if (JSON.stringify(next) !== JSON.stringify(kitNew)){ kitNew = next; render(); }
+}
+function renderUpdate(){
+  const box = $("update"), later = kitNew ? Number(lsGet("kitlater:" + kitNew.version) || 0) : 0;
+  const show = !!kitNew && setupMode() !== "wizard" && Date.now() - later > 3*864e5;
+  box.hidden = !show;
+  setHtml(box, show ? `<div class="note"><p><b>A new version of Worklaude is out.</b>${kitNew.what ? " " + esc(kitNew.what) : ""}</p>
+    <p>Updating takes about 3 minutes and keeps everything you've set up: routines, answers, your Drive folder, Chrome.</p>
+    <ol class="steps"><li>Press <b>Download it</b>, then the download button at the top right of the file on that page.</li>
+      <li>Press <b>Copy the message</b>. In the Claude app, start a new chat, drag <b>worklaude.html</b> from Downloads into it, paste the message and send it.</li>
+      <li>Worklaude switches to the new version (or close and open it again). Press <b>Turn on full access</b>, then Allow.</li></ol>
+    ${updCopied === "failed" ? `<p class="said">${esc(kitNew.message || UPDATE_MSG)}</p>` : ""}
+    <div class="links"><a class="btn primary" href="${KIT_FILE_URL}" target="_blank" rel="noopener">Download it</a><button type="button" class="btn" data-act="copyupdate">${updCopied === "ok" ? "Copied" : "Copy the message"}</button><button type="button" class="textbtn" data-act="laterupdate">Not now</button></div></div>` : "");
+}
 const TILE = ["#007aff","#af52de","#ff9500","#34c759","#ff2d55","#30b0c7"];
 function logoHtml(company, big){
   const domain = domainOf(company), cls = big ? "logo big" : "logo";
@@ -2517,6 +2553,7 @@ function render(){
   renderManage();
 
   renderAccess();
+  renderUpdate();
   applyFolds();
   renderApps();
   renderOutreach();
@@ -3708,6 +3745,12 @@ document.addEventListener("click", async ev => {
     if (act === "month"){ showMonth = !showMonth; render(); return; }
     if (act === "editname") return startEditing("name");
     if (act === "editdream") return startEditing("dream");
+    if (act === "copyupdate"){ // the text is shown instead when the clipboard isn't allowed
+      try { await navigator.clipboard.writeText(kitNew && kitNew.message || UPDATE_MSG); updCopied = "ok"; setTimeout(() => { if (updCopied === "ok"){ updCopied = ""; render(); } }, 2500); }
+      catch { updCopied = "failed"; }
+      return render();
+    }
+    if (act === "laterupdate"){ if (kitNew) lsSet("kitlater:" + kitNew.version, String(Date.now())); return render(); } // asks again in 3 days
     if (act === "star"){ lsSet("dream", lsGet("dream") === key ? null : key); render(); return; }
     if (act === "statsall"){ if (statsView) statsView.all = true; render(); return; }
     if (act === "menu"){ menuOpen = !menuOpen; render(); if (menuOpen) anim(document.querySelector("#detail .menu"), [{opacity:0, transform:"translateY(-8px) scale(.97)"}, {opacity:1, transform:"none"}], 240); return; }

@@ -234,6 +234,16 @@ await check("Daily quote downloads", async () => {
   if (!(Array.isArray(q) && q[0] && q[0].q)) return {st: "WARN", detail: `the quote service didn't answer here (exit ${r.code}); the command itself ran`};
   return "got a quote";
 });
+await check("Update check: version.json matches the page and downloads", async () => {
+  const v = JSON.parse(fs.readFileSync(path.join(here, "..", "version.json"), "utf8"));
+  const k = /const KIT_VERSION = (\d+), KIT_REPO = "([^"]+)"/.exec(page);
+  must(k, "KIT_VERSION not found in the page");
+  must(v.version === Number(k[1]), `version.json says ${v.version}, the page says ${k[1]}: change them together`);
+  const r = await desk.childProcess.exec(`${P.CURL()} -sf -m 10 https://raw.githubusercontent.com/${k[2]}/main/version.json`, {timeout: 15000});
+  let x = null; try { x = JSON.parse(r.stdout); } catch {}
+  if (!x || typeof x.version !== "number") return {st: "WARN", detail: `both say ${v.version}; GitHub's copy didn't answer here (exit ${r.code})`};
+  return `both say ${v.version}; GitHub's copy says ${x.version}`;
+});
 finish();
 
 function finish(){
