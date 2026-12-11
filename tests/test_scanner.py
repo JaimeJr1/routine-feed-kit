@@ -851,12 +851,20 @@ class Kit(unittest.TestCase):
         self.assertIn("THIN COVERAGE", last)
         self.assertNotIn(last, self.prompts()[0])
         self.assertNotEqual(last, old)
-        self.assertIn("[SHORTLIST_V6_STEPS, SHORTLIST_V5_STEPS, SHORTLIST_V2_STEPS, SHORTLIST_OLD_STEPS]", page)
+        v7 = page.split("const SHORTLIST_V7_STEPS = `", 1)[1].split("`;", 1)[0]      # steps 3 to 5 as version 7 wrote them
+        self.assertTrue(v7.startswith("3. FIRST, before any web search") and v7.rstrip().endswith("never list more than 40 jobs in all."))
+        self.assertIn('"no_board"', v7)
+        self.assertNotIn(v7, self.prompts()[0])
+        self.assertNotIn('"no_board"', self.prompts()[0])                         # the page no longer shows employers to open by hand
+        self.assertIn('"careers"', self.prompts()[0])                             # the routine reads those careers sites itself
+        self.assertNotIn(v7, (old, last))
+        self.assertIn("[SHORTLIST_V7_STEPS, SHORTLIST_V6_STEPS, SHORTLIST_V5_STEPS, SHORTLIST_V2_STEPS, SHORTLIST_OLD_STEPS]", page)
         today = self.prompts()[0]                                                 # what the page swaps in: today's steps 3 to 5
         self.assertLess(today.index("3. FIRST, before any web search"), today.index("6. Reply with a numbered list"))
         for bad in ("${", "\\"):
             self.assertNotIn(bad, old)
             self.assertNotIn(bad, last)
+            self.assertNotIn(bad, v7)
 
     def test_the_example_settings_are_read(self):
         c = F.configure(json.loads(kit_file("scanner", "scanner-settings.example.json")))

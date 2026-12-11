@@ -1,4 +1,4 @@
 {
-  "version": 8,
-  "what": "Apply now works for job sites that need a sign-in, like Workday. These jobs get their own section. Apply opens each one in Chrome and stops at the sign-in page. You sign in yourself, press I signed in, and Claude fills the form page by page and stops before Submit. Chrome now keeps one tab per job, with one tab group for the sign-in jobs and one for the rest, instead of a new window for every step."
+  "version": 9,
+  "what": "Your job shortlist now looks for internships on the careers sites of employers that have no job board it can read, on every search, so you never have to open those sites yourself. The note on a short list is shorter, and a list can hold up to 50 jobs."
 }
