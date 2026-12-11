@@ -1,4 +1,4 @@
 {
-  "version": 9,
-  "what": "Your job shortlist now looks for internships on the careers sites of employers that have no job board it can read, on every search, so you never have to open those sites yourself. The note on a short list is shorter, and a list can hold up to 50 jobs."
+  "version": 10,
+  "what": "Your job shortlist has a new box under the list: Anything else Claude should look for? Type other kinds of jobs, places or employers and press Save. Every search from then on also looks for them."
 }

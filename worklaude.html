@@ -165,6 +165,10 @@ main.in-detail .center-col>:not(#detail):not(#notice):not(#access){display:none}
 .head{font:600 16px/1.35 var(--display)}
 .details{font-size:14px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
 .cover{gap:8px}
+.also{gap:8px;align-items:stretch}
+.also b{color:var(--fg);font-weight:600;font-size:14px}
+.also .field{gap:8px}
+.also .btn{flex:none}
 .cover b{color:var(--fg);font-weight:600}
 .job{display:flex;gap:12px;align-items:center;padding:10px 0}
 .job>a,.job>div{display:flex;gap:10px;align-items:center;flex:1;min-width:0;color:var(--fg);text-decoration:none}
@@ -532,8 +536,8 @@ STEPS
    - The scanner lists internships, co-ops and student placements only. If the job I want is not one of those (a full-time or part-time job), skip steps 3 and 4 and find the jobs with step 5 alone.
    - Read my saved answers now (point 4 of the FINAL STEP says where).
    - In Bash: mkdir -p scan && cd scan && curl -sSfL -o find_jobs.py https://raw.githubusercontent.com/JaimeJr1/worklaude-kit/main/scanner/find_jobs.py
-   - Write scan/settings.json: one JSON object holding my own words, copied, never guessed. From ABOUT ME: "roles", "locations", "avoid". From my saved answers, each one only if I answered it: "sponsorship" (whether I need visa sponsorship, and where), "work_authorization" (where I'm allowed to work), "visa_status", "citizenship", "graduation" (when I graduate), "degree", "year_of_study", "languages" and "start" (when I can start). Leave out anything I never answered.
-   - Add "companies" to settings.json: a list of employer names. Start with the employers in my saved answer "Employers I want to work for (used by the job search)", if there is one, then any other employer I named in ABOUT ME or my saved answers. If the roles I want are not software jobs, add well-known employers that hire interns for those roles in the places I want, until the list has 40. The scanner reads the whole job board of each one that has a public board (Greenhouse, Lever or Ashby) and names the ones that have none (the line that starts "- Companies you named"). Step 5 looks for my roles on those employers' own careers sites, so I never have to open them myself.
+   - Write scan/settings.json: one JSON object holding my own words, copied, never guessed. From ABOUT ME: "roles", "locations", "avoid". If my saved answers hold "Other jobs the search should look for (used by the job search)", I typed it on my Worklaude page and it counts as my own words too: add the kinds of work it names to "roles" and the places it names to "locations". In the steps below, "my roles" includes those kinds of work. From my saved answers, each one only if I answered it: "sponsorship" (whether I need visa sponsorship, and where), "work_authorization" (where I'm allowed to work), "visa_status", "citizenship", "graduation" (when I graduate), "degree", "year_of_study", "languages" and "start" (when I can start). Leave out anything I never answered.
+   - Add "companies" to settings.json: a list of employer names. Start with the employers in my saved answers "Employers I want to work for (used by the job search)" and "Other jobs the search should look for (used by the job search)", if there are any, then any other employer I named in ABOUT ME or my saved answers. If the roles I want are not software jobs, add well-known employers that hire interns for those roles in the places I want, until the list has 40. The scanner reads the whole job board of each one that has a public board (Greenhouse, Lever or Ashby) and names the ones that have none (the line that starts "- Companies you named"). Step 5 looks for my roles on those employers' own careers sites, so I never have to open them myself.
    - Write scan/memory.txt: the newest "scan" value in the result files you read in step 2. If none has one, write an empty file.
    - Run: python3 find_jobs.py --settings settings.json --memory memory.txt
    - If it prints "RUN AGAIN", run the same command again until it prints a batch: it continues where it stopped. If the command gets cut off, add --budget 20. Adding --again prints the last batch again, and --status prints only the counts.
@@ -548,7 +552,7 @@ STEPS
    - Give each job the exact link the scanner printed. Never guess, shorten or change a link, and never list an API address (boards-api..., api.lever.co...).
    - For the feed result, take "items" from scan/last_batch_items.json (the scanner writes it, replacements included), without the postings you left out. Keep its numbers and add a short "fit" to each. Add "scan": the whole last "SCAN MEMORY" line the scanner printed, copied exactly (the next run reads it, so no job is listed twice). End "details" with the scanner's counts: how many postings it found, checked and dropped, and the main reasons.
 5. Then look yourself where the scanner cannot. This step has two searches; the rules after them are for both.
-   - Careers sites, on every run: the scanner names the employers that have no job board it can read (the line that starts "- Companies you named"). Look for my roles on each of those employers' own careers sites, so I never have to open them myself. Take at most 10 employers a run: first the ones in my saved answer "Employers I want to work for (used by the job search)", then the ones that are not in "careers" in the result files you read in step 2, then the others. List at most 10 jobs from them a run, the closest to my roles. A job that needs a sign-in to apply is fine: list it like any other. Add "careers": ["<name>", ...] to the feed result: the employers whose careers sites you looked at in this run. If the scanner named no such employer, or could not run, skip this search.
+   - Careers sites, on every run: the scanner names the employers that have no job board it can read (the line that starts "- Companies you named"). Look for my roles on each of those employers' own careers sites, so I never have to open them myself. Take at most 10 employers a run: first the ones in my saved answers "Employers I want to work for (used by the job search)" and "Other jobs the search should look for (used by the job search)", then the ones that are not in "careers" in the result files you read in step 2, then the others. List at most 10 jobs from them a run, the closest to my roles. A job that needs a sign-in to apply is fine: list it like any other. Add "careers": ["<name>", ...] to the feed result: the employers whose careers sites you looked at in this run. If the scanner named no such employer, or could not run, skip this search.
    - The wider web, only when the scanner's batch has fewer than 30 postings with no sign-in and it says nothing is left in its queue, when it printed "THIN COVERAGE", or when it could not run or you skipped it. Search the web with at least 8 different wordings, for example "<role> site:job-boards.greenhouse.io", "<role> site:jobs.lever.co", "<role> site:jobs.ashbyhq.com", "<role> site:myworkdayjobs.com" and "<role> <city> careers". Search in the local language too if I'm not in an English-speaking country.
    - Every job must come from the hiring company's own careers site or the job board it uses itself (Greenhouse, Lever, Ashby, Workday, SmartRecruiters and the like). Never list a link from LinkedIn, Indeed, Glassdoor, ZipRecruiter, Handshake, Simplify, Built In, Wellfound or any other site that copies job ads, or from an article or list of jobs. Find that job on the company's own site, or leave it out.
    - A company's whole list of open jobs can be read straight from its job board: https://boards-api.greenhouse.io/v1/boards/<company>/jobs, https://api.lever.co/v0/postings/<company>?mode=json and https://api.ashbyhq.com/posting-api/job-board/<company>, where <company> is the name in its job links. List a job from there by its link for people: https://job-boards.greenhouse.io/<company>/jobs/<id> for Greenhouse, hostedUrl on Lever, jobUrl on Ashby.
@@ -969,6 +973,8 @@ function sitesNoteHtml(r){
 // "THIN COVERAGE" line when few internships in a field are posted where a script can read them.
 // Version 9: on every run it looks for the person's roles on the careers sites of the employers the scanner cannot read
 // (10 employers a run, the ones the person named first), so the page no longer asks the person to open those sites.
+// Version 10: it reads what the person typed in the box under their shortlist (their saved answer ALSO_Q) as more kinds of
+// work, places and employers to look for.
 // Version 7: it reads the employers the person typed in the setup form from their saved answers and it writes the "THIN COVERAGE" sentence in a fixed short form and lists the employers the scanner could not read in "no_board", which the page shows as a note above the list.
 const SHORTLIST_OLD_STEPS = `3. Search the web for postings that match, published in the last week. Run several searches (different wordings, and the local language if I'm not in an English-speaking country). Prefer the company's own careers page over job boards.
 4. Judge each posting from the search result itself (title, snippet, link). You may try opening a posting, but most websites are blocked here: if it won't open, don't retry and don't treat that as a failure, just rely on the search result. Skip anything that looks closed, old, or on my avoid list.
@@ -1065,9 +1071,37 @@ const SHORTLIST_V7_STEPS = `3. FIRST, before any web search, run the job scanner
    - Drop anything on my avoid list and anything the posting says I don't qualify for (graduation year, location, work authorization).
    - Number these jobs after the scanner's, and never list more than 40 jobs in all.
 `;
-const SHORTLIST_STEPS_BEFORE = [SHORTLIST_V7_STEPS, SHORTLIST_V6_STEPS, SHORTLIST_V5_STEPS, SHORTLIST_V2_STEPS, SHORTLIST_OLD_STEPS]; // what versions 7, 6 and 5, versions 2 to 4, and version 1 wrote
+const SHORTLIST_V9_STEPS = `3. FIRST, before any web search, run the job scanner. It is one Python file that comes with Worklaude. It downloads the public lists of open internships, looks through company job boards, checks through its job board that every posting is still open, and reads each posting's sponsorship, citizenship and graduation wording against my answers. It looks for the roles I typed, in any field. Searching the web by hand finds only a small part of what is open, so the scanner always comes first.
+   - The scanner lists internships, co-ops and student placements only. If the job I want is not one of those (a full-time or part-time job), skip steps 3 and 4 and find the jobs with step 5 alone.
+   - Read my saved answers now (point 4 of the FINAL STEP says where).
+   - In Bash: mkdir -p scan && cd scan && curl -sSfL -o find_jobs.py https://raw.githubusercontent.com/JaimeJr1/worklaude-kit/main/scanner/find_jobs.py
+   - Write scan/settings.json: one JSON object holding my own words, copied, never guessed. From ABOUT ME: "roles", "locations", "avoid". From my saved answers, each one only if I answered it: "sponsorship" (whether I need visa sponsorship, and where), "work_authorization" (where I'm allowed to work), "visa_status", "citizenship", "graduation" (when I graduate), "degree", "year_of_study", "languages" and "start" (when I can start). Leave out anything I never answered.
+   - Add "companies" to settings.json: a list of employer names. Start with the employers in my saved answer "Employers I want to work for (used by the job search)", if there is one, then any other employer I named in ABOUT ME or my saved answers. If the roles I want are not software jobs, add well-known employers that hire interns for those roles in the places I want, until the list has 40. The scanner reads the whole job board of each one that has a public board (Greenhouse, Lever or Ashby) and names the ones that have none (the line that starts "- Companies you named"). Step 5 looks for my roles on those employers' own careers sites, so I never have to open them myself.
+   - Write scan/memory.txt: the newest "scan" value in the result files you read in step 2. If none has one, write an empty file.
+   - Run: python3 find_jobs.py --settings settings.json --memory memory.txt
+   - If it prints "RUN AGAIN", run the same command again until it prints a batch: it continues where it stopped. If the command gets cut off, add --budget 20. Adding --again prints the last batch again, and --status prints only the counts.
+   - The top of the batch says how it read my answers (the line that starts "Your settings"). If part of that is wrong (for example it says I need sponsorship and my answers say I don't), add the exact value to settings.json and run again with --redo added. Exact values win over my words: "needs_sponsorship" (true, false, or one per region, like {"us": true, "eu": false, "uk": true}), "us_citizen" (true or false), "grad_year" (a number), "terms" (like ["Summer 2027"]), "reads" (language codes, like ["en", "fr"]), "role_include" (words to look for in job titles, like ["propulsion", "flight test"]) and "role_exclude" (title words to leave out, like ["sales"]). Use the last two when the roles part shows it misread my field, or when the batch has jobs I don't mean.
+   - If it prints a line that starts with "THIN COVERAGE", few internships in my field are posted where a script can read them, and that line gives the numbers. Start the feed result's "details" with exactly this sentence, filled in with the two numbers from that line: THIN COVERAGE: <how many internships fit> internships fit, of <how many postings the scanner looked through> postings looked through. My Worklaude page turns it into a note above the list. Say in "headline" how many postings you found. Then do both searches of step 5. Never fill the list with jobs outside the roles I asked for.
+   - If it prints "NO NETWORK", this routine's cloud environment doesn't allow job sites yet, so the scanner could not check its postings. Still list its batch (the postings come from lists of open internships), and add "blocked": true to the feed result. My Worklaude page checks each link on my computer, hides closed ones and shows me how to allow job sites.
+   - If the scanner can't be downloaded or won't start, say so in the feed result's "details" and find the jobs with step 5 alone. If the download itself was refused (403, 000 or "host not allowed"), the cloud environment is blocking it: add "blocked": true as well.
+4. The scanner's batch IS the shortlist. List every posting in it, in its order: first the ones that need no sign-in, then the ones that need a sign-in or have an unknown form. Don't cut it down to a best few: 30 postings with no sign-in is the target on every run, and "the market is thin" is never a reason to stop early. When fewer than 30 need no sign-in, the scanner fills the batch with postings that need one: list those too.
+   - Leave a posting out only if (a) it's on my avoid list or it's a kind of job I turned down before, (b) its page or the scanner's quote from it says I don't qualify (graduation year, location, work authorization), or (c) it's closed. The scanner already left out the closed ones and the ones whose wording rules me out; the file of dropped postings it names says why for each.
+   - For every posting you leave out, get a replacement: python3 find_jobs.py --settings settings.json --memory memory.txt --count <how many> --extra 0
+   - A posting marked "NOT CHECKED" or "COULD NOT READ" is one its job board would not show to a script. Workday does this at random. Never try to get past a bot check or a sign-in. List it with "Not checked: open it" as its note; my Worklaude page checks it on my computer.
+   - Give each job the exact link the scanner printed. Never guess, shorten or change a link, and never list an API address (boards-api..., api.lever.co...).
+   - For the feed result, take "items" from scan/last_batch_items.json (the scanner writes it, replacements included), without the postings you left out. Keep its numbers and add a short "fit" to each. Add "scan": the whole last "SCAN MEMORY" line the scanner printed, copied exactly (the next run reads it, so no job is listed twice). End "details" with the scanner's counts: how many postings it found, checked and dropped, and the main reasons.
+5. Then look yourself where the scanner cannot. This step has two searches; the rules after them are for both.
+   - Careers sites, on every run: the scanner names the employers that have no job board it can read (the line that starts "- Companies you named"). Look for my roles on each of those employers' own careers sites, so I never have to open them myself. Take at most 10 employers a run: first the ones in my saved answer "Employers I want to work for (used by the job search)", then the ones that are not in "careers" in the result files you read in step 2, then the others. List at most 10 jobs from them a run, the closest to my roles. A job that needs a sign-in to apply is fine: list it like any other. Add "careers": ["<name>", ...] to the feed result: the employers whose careers sites you looked at in this run. If the scanner named no such employer, or could not run, skip this search.
+   - The wider web, only when the scanner's batch has fewer than 30 postings with no sign-in and it says nothing is left in its queue, when it printed "THIN COVERAGE", or when it could not run or you skipped it. Search the web with at least 8 different wordings, for example "<role> site:job-boards.greenhouse.io", "<role> site:jobs.lever.co", "<role> site:jobs.ashbyhq.com", "<role> site:myworkdayjobs.com" and "<role> <city> careers". Search in the local language too if I'm not in an English-speaking country.
+   - Every job must come from the hiring company's own careers site or the job board it uses itself (Greenhouse, Lever, Ashby, Workday, SmartRecruiters and the like). Never list a link from LinkedIn, Indeed, Glassdoor, ZipRecruiter, Handshake, Simplify, Built In, Wellfound or any other site that copies job ads, or from an article or list of jobs. Find that job on the company's own site, or leave it out.
+   - A company's whole list of open jobs can be read straight from its job board: https://boards-api.greenhouse.io/v1/boards/<company>/jobs, https://api.lever.co/v0/postings/<company>?mode=json and https://api.ashbyhq.com/posting-api/job-board/<company>, where <company> is the name in its job links. List a job from there by its link for people: https://job-boards.greenhouse.io/<company>/jobs/<id> for Greenhouse, hostedUrl on Lever, jobUrl on Ashby.
+   - Open every posting found this way before you list it, with curl in Bash (or WebFetch; a "stored copy" from WebFetch doesn't prove the job is still open). Keep it only if the page shows that job and nothing on it says it's closed. Drop it if it gives an error (404, "page not found"), says the job is closed, filled, expired or no longer accepting applications, or sends you to a general jobs page. If a page shows almost nothing without a browser, check its job board instead: a Greenhouse job is open if https://boards-api.greenhouse.io/v1/boards/<company>/jobs/<id> answers, a Lever job if https://api.lever.co/v0/postings/<company>/<id> answers, an Ashby job if https://jobs.ashbyhq.com/<company>/<id> answers. If you can't check a job either way, leave it out, with one exception: a job on one of the careers sites of the first search that will not open for a script (Workday does this at random), but that the employer's own site lists as open, may be listed with "Not checked: open it" as its note. My Worklaude page checks it on my computer. Only when job sites are blocked (step 3) may you list jobs you could not open: the 10 to 15 best matches on company job boards.
+   - Drop anything on my avoid list and anything the posting says I don't qualify for (graduation year, location, work authorization).
+   - Number these jobs after the scanner's. The list may hold 50 jobs in all (if the FINAL STEP says "max 40" for "items", 50 is right).
+`;
+const SHORTLIST_STEPS_BEFORE = [SHORTLIST_V9_STEPS, SHORTLIST_V7_STEPS, SHORTLIST_V6_STEPS, SHORTLIST_V5_STEPS, SHORTLIST_V2_STEPS, SHORTLIST_OLD_STEPS]; // what versions 9, 7, 6 and 5, versions 2 to 4, and version 1 wrote
 const stepsBefore = c => typeof c === "string" ? SHORTLIST_STEPS_BEFORE.find(o => c.includes(o)) : undefined;
-const UPGRADE_ID = "careers-sites";
+const UPGRADE_ID = "also-look-for";
 let upgrading = false;
 const upgTried = new Set(); // tried since the app opened: Drive refreshes every few minutes and must not retry each time
 async function upgradeShortlists(){
@@ -1669,7 +1703,7 @@ const keyWords = q => new Set(normQ(q).split(" ").filter(w => w.length > 1 && !Q
 function savedAnswer(q){ // the saved answer whose question shares most of its key words ("portfolio link")
   const k = keyWords(q); if (!k.size) return null;
   let best = null, score = 0;
-  for (const x of answers){ const m = keyWords(x.q); if (!m.size) continue; const sc = [...k].filter(w => m.has(w)).length / Math.max(k.size, m.size); if (sc > score){ score = sc; best = x; } }
+  for (const x of answers){ if (/\(used by the job search\)$/.test(x.q)) continue; /* never typed into a job form */ const m = keyWords(x.q); if (!m.size) continue; const sc = [...k].filter(w => m.has(w)).length / Math.max(k.size, m.size); if (sc > score){ score = sc; best = x; } }
   return score >= 0.6 ? best : null;
 }
 function onAnswerFiles(list){
@@ -2300,7 +2334,7 @@ async function refreshNow(){
 document.addEventListener("input", ev => { const i = ev.target; if (i && i.dataset && i.dataset.draft) drafts.set(i.dataset.draft, i.value); });
 document.addEventListener("keydown", ev => {
   const i = ev.target;
-  if (ev.key === "Enter" && !ev.isComposing && i && i.tagName === "INPUT" && i.dataset && i.dataset.draft){ ev.preventDefault(); sendToRun(i.dataset.draft, i.value); }
+  if (ev.key === "Enter" && !ev.isComposing && i && i.tagName === "INPUT" && i.dataset && i.dataset.draft){ ev.preventDefault(); if (i.dataset.draft === "also") saveAlso(); else sendToRun(i.dataset.draft, i.value); }
 });
 // Redraws happen often as data arrives. Leaving unchanged parts alone stops flicker and lost scroll positions.
 const drawn = new WeakMap();
@@ -2905,7 +2939,7 @@ async function fetchLogo(domain){
 // Updates: the kit on GitHub has version.json. When its number is higher than this page's, Today shows how to update
 // the Worklaude you already have (same link, same app; routines, answers and Drive stay). Raise KIT_VERSION here and
 // "version" in version.json together, in the same push.
-const KIT_VERSION = 9, KIT_REPO = "JaimeJr1/worklaude-kit", KIT_FILE_URL = `https://github.com/${KIT_REPO}/blob/main/worklaude.html`;
+const KIT_VERSION = 10, KIT_REPO = "JaimeJr1/worklaude-kit", KIT_FILE_URL = `https://github.com/${KIT_REPO}/blob/main/worklaude.html`;
 const UPDATE_MSG = `Publish the attached file as a new version of my existing Worklaude artifact, exactly as it is: use the file itself, don't retype or change it. Find it with list_artifacts (its title is Worklaude) and republish that one; don't make a new artifact. Declare the mcp capability for "Google Drive" with the tools search_files, read_file_content, create_file and trash_file, for "Gmail" with list_labels, and for "Google Calendar" with list_calendars, plus the desktop capability. Keep it pinned.`;
 let kitNew = null, updCopied = ""; // kitNew: {version, what, message} from GitHub, only when it's newer than this page
 async function checkKitVersion(){ // at most twice a day
@@ -3512,6 +3546,7 @@ const allAppQs = () => APP_GROUPS.flatMap(g => g.qs).concat(fieldQs());
 // The employers question belongs to the job shortlist, and is saved with the application answers: the shortlist routine
 // reads it on every run (step 3 of its instructions). Its wording is not one an application form would ask.
 const EMPLOYERS_Q = "Employers I want to work for (used by the job search)";
+const ALSO_Q = "Other jobs the search should look for (used by the job search)"; // typed in the box under the shortlist
 const appAnswerList = () => allAppQs().filter(([k]) => clean((wiz.f.app || {})[k])).map(([k, q]) => ({q, a:clean(wiz.f.app[k]).slice(0, 600)})).concat(clean(wiz.f.companies) ? [{q:EMPLOYERS_Q, a:clean(wiz.f.companies).slice(0, 600)}] : []);
 const tailorPrompt = roles => `Do a quick web search on what job application forms and recruiters for "${roles.replace(/"/g, "'")}" roles ask candidates. List 5 to 8 questions specific to this field that a candidate could answer once in advance (skills, tools, licenses or certifications, clearances, portfolio or work samples, field-specific experience). Leave out contact details, work authorization, availability, pay, education, demographics and "why us". Reply with only this JSON and nothing else: {"questions":[{"q":"<short question>","hint":"<an example answer, under 8 words>"}]}`;
 async function tailorQuestions(force){ // not a software/CS job: a quick web search through this computer's Claude Code finds what those applications ask
@@ -4108,6 +4143,29 @@ function coverHtml(c){
   const did = [t.seen ? `${n(t.seen)} postings` : "", k ? `the careers site${k === 1 ? " of 1 employer" : `s of ${k} employers`}` : ""].filter(Boolean);
   return `<div class="note cover"><p><b>${head}</b></p>${did.length ? `<p>It looked through ${did.join(" and ")}.</p>` : ""}</div>`;
 }
+// "Anything else Claude should look for?": one box under the shortlist. The person types other kinds of jobs, places or
+// employers and presses Save. It is kept with their saved answers (ALSO_Q), and the shortlist routine reads it at the
+// start of every search. Nothing answers here: it is a setting, not a chat.
+let alsoNote = "";
+function alsoHtml(v){
+  if (!isShortlist(v.r)) return "";
+  const saved = answers.find(x => normQ(x.q) === normQ(ALSO_Q)), val = drafts.has("also") ? drafts.get("also") : saved ? saved.a : "";
+  const hint = alsoNote || (saved ? "Every search also looks for these. Change or clear it any time." : "Type other kinds of jobs, places or employers. Every search from then on also looks for them.");
+  return `<div class="note also"><div class="field"><label for="also-in"><b>Anything else Claude should look for?</b></label>
+    <div class="pair"><input id="also-in" type="text" data-draft="also" maxlength="300" value="${esc(val)}" placeholder="Data analyst internships, Airbus, jobs in Chicago" autocomplete="off"><button type="button" class="btn" data-act="savealso" ${alsoNote === "Saving…" ? "disabled" : ""}>Save</button></div></div>
+    <p class="sm">${esc(hint)}</p></div>`;
+}
+async function saveAlso(){
+  if (alsoNote === "Saving…") return;
+  const n = normQ(ALSO_Q), saved = answers.find(x => normQ(x.q) === n), typed = clean(drafts.has("also") ? drafts.get("also") : saved ? saved.a : "").slice(0, 300);
+  if (!typed && !saved){ alsoNote = "Type what to look for first."; render(); return; }
+  answers = answers.filter(x => normQ(x.q) !== n).concat(typed ? [{q:ALSO_Q, a:typed, at:new Date().toISOString()}] : []);
+  drafts.delete("also");
+  alsoNote = "Saving…"; render();
+  try { await saveAnswers(); alsoNote = typed ? "Saved. The next search also looks for these." : "Cleared. Searches go back to what you chose in setup."; }
+  catch { alsoNote = "Kept on this computer, but not saved to your Google Drive. Press Save to try again."; }
+  render();
+}
 function detailHtml(x){
   const v = viewOf(x), {r, status} = v;
   lastView = v;
@@ -4129,6 +4187,7 @@ function detailHtml(x){
     ${status === "missed" || status === "failed" ? runNowHtml(r) : ""}
     ${jobsHtml(v)}
     ${runBarHtml(v)}
+    ${alsoHtml(v)}
     ${isOutreachRoutine(r) ? outreachPeopleHtml() : ""}
     <div class="dock">${dock}</div>`;
 }
@@ -4249,6 +4308,7 @@ document.addEventListener("click", async ev => {
     if (act === "tell") return tellLog(key, b.dataset.sid);
     if (act === "back") return closeRoutine();
     if (act === "runnow") return runNow(key);
+    if (act === "savealso") return saveAlso();
     if (act === "stats"){ listScroll = window.scrollY; navigate("push", () => { current = null; statsView = {filter: key || null, all: false}; render(); window.scrollTo(0, 0); }); return; }
     if (act === "company"){ listScroll = window.scrollY; navigate("push", () => { current = null; statsView = {company: key, all: false}; render(); window.scrollTo(0, 0); }); return; }
     if (act === "fixoa") return fixOA(key, b.dataset.kind, b.dataset.how);
