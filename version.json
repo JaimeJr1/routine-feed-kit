@@ -1,4 +1,4 @@
 {
-  "version": 7,
-  "what": "Setup asks which employers you want to work for, and your shortlist looks at them first. When few internships in your field are posted where Worklaude can read them, a note above the list says so and names the employers it could not read. The setup card says how many jobs a shortlist brings."
+  "version": 8,
+  "what": "Apply now works for job sites that need a sign-in, like Workday. These jobs get their own section. Apply opens each one in Chrome and stops at the sign-in page. You sign in yourself, press I signed in, and Claude fills the form page by page and stops before Submit. Chrome now keeps one tab per job, with one tab group for the sign-in jobs and one for the rest, instead of a new window for every step."
 }
