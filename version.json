@@ -1,4 +1,4 @@
 {
-  "version": 11,
-  "what": "The setup form fills itself. It reads the CV this computer already has and your own LinkedIn page in Chrome, uses the answers you saved before, and keeps what you typed last time, so you only change the answers you don't like. No LinkedIn PDF to upload. A setup opened from Manage routines now has a Back to my feed button."
+  "version": 12,
+  "what": "The setup form now turns on full access itself. A new version of the app turns full access off, and the form then read nothing. Now the Allow box comes up when the form opens, and the form has a Turn on full access button, then reads your CV and LinkedIn page by itself. Your CV starts at On this computer."
 }

@@ -813,6 +813,7 @@ async function checkAccess(){
   const changed = st !== access;
   access = st;
   if (st === "granted"){
+    if (wiz && autofill && autofill.wait) selfFill(false); // the setup form was waiting for this
     for (const [sid, msg] of chatError) if (msg === NO_ACCESS || msg === WINDOW_HIDDEN) chatError.delete(sid);
     loadApps();
     loadOutreach();
@@ -2940,7 +2941,7 @@ async function fetchLogo(domain){
 // Updates: the kit on GitHub has version.json. When its number is higher than this page's, Today shows how to update
 // the Worklaude you already have (same link, same app; routines, answers and Drive stay). Raise KIT_VERSION here and
 // "version" in version.json together, in the same push.
-const KIT_VERSION = 11, KIT_REPO = "JaimeJr1/worklaude-kit", KIT_FILE_URL = `https://github.com/${KIT_REPO}/blob/main/worklaude.html`;
+const KIT_VERSION = 12, KIT_REPO = "JaimeJr1/worklaude-kit", KIT_FILE_URL = `https://github.com/${KIT_REPO}/blob/main/worklaude.html`;
 const UPDATE_MSG = `Publish the attached file as a new version of my existing Worklaude artifact, exactly as it is: use the file itself, don't retype or change it. Find it with list_artifacts (its title is Worklaude) and republish that one; don't make a new artifact. Declare the mcp capability for "Google Drive" with the tools search_files, read_file_content, create_file and trash_file, for "Gmail" with list_labels, and for "Google Calendar" with list_calendars, plus the desktop capability. Keep it pinned.`;
 let kitNew = null, updCopied = ""; // kitNew: {version, what, message} from GitHub, only when it's newer than this page
 async function checkKitVersion(){ // at most twice a day
@@ -3274,8 +3275,9 @@ function saveWiz(){ lsSet("setup", wiz ? JSON.stringify(wiz) : null); keepAbout(
 function newWiz(step){
   const sched = {}; for (const s of STARTERS) sched[s.id] = {days:s.days.slice(), times:s.times};
   const old = lastAbout();
-  wiz = {step, picks:[], f:Object.assign({name: lsGet("name") || "", cvMode:"none", app:{}, bCal:true, bNews:true, bWeather:false, rRoutines:true, rCal:false, rGoal:false}, old ? old.f : {}),
+  wiz = {step, picks:[], f:Object.assign({name: lsGet("name") || "", cvMode:"file", app:{}, bCal:true, bNews:true, bWeather:false, rRoutines:true, rCal:false, rGoal:false}, old ? old.f : {}),
          sched, tz: (old && old.tz) || detectedTz(), made:{}, env:null, cv: (old && old.cv) || null, done:false};
+  if (wiz.f.cvMode === "none" && !wiz.f.cvSet) wiz.f.cvMode = "file"; // "None" from before version 12 was the starting value, not a choice
   if (old && old.af) wiz.af = 1; // the files were read for an earlier setup: Read them again is there if they changed
   autofill = null;
   saveWiz();
@@ -3586,6 +3588,9 @@ let autofill = null; // null | {busy:"files"|"linkedin", n} | {n, left, li, err,
 let cvTried = false; // the CV this computer has was looked for once since the page opened
 const unreadable = f => !!f && /\.docx?$/i.test(f.name || "");
 const canRead = () => canChat() && access === "granted";
+const accessOff = () => canChat() && !!access && access !== "granted"; // the installed app, full access not on (every new version turns it off)
+const ACCESS_OFF = `<p class="sm"><b>Full access is off, so your CV and LinkedIn page weren't read.</b> Turn it on and the form fills itself.</p>
+    <div class="links"><button type="button" class="btn primary" data-perms="1">Turn on full access</button></div>`;
 const TOP_QS = [["roles", "The kind of job they are looking for now, in 2 to 6 words. If no file says, work it out from their studies and latest experience (for a student, an internship in their field)"],
   ["locations", "Where they want to work: cities, countries or remote"], ["avoid", "Kinds of jobs or employers they said they want to avoid"], ["name", "Their first name"]];
 const fillPrompt2 = (names, qs) => `Fill in a job application profile for one person from ${names.map(n => `their ${n.what} (the file ${n.file})`).join(", ")} in the current folder. Read each with the Read tool; skip a file you cannot read. Use only what the files say: never guess, and leave out any question they do not answer, unless the question itself says how to work the answer out. When two files disagree, the one listed first wins. Keep each answer short (under 200 characters). Reply with only this JSON and nothing else: {"answers":{"<key>":"<answer>"}}. The questions, one per line as key: question\n` + qs.map(([k, q]) => `${k}: ${q}`).join("\n");
@@ -3613,11 +3618,10 @@ function fromSaved(){ // answers the app already holds: nothing to read
 }
 async function useCvHere(){ // the CV this computer already has counts as picked: nobody chooses the same file twice
   const f = wiz.f;
-  if (cvFile || !canRead() || f.cvMode === "drive" || (f.cvMode === "none" && wiz.cvAuto)) return; // a choice they made stands
+  if (cvFile || !canRead() || f.cvMode !== "file") return; // Google Drive or None is a choice they made: it stands
   const cv = await cvHere().catch(() => null); if (!cv) return;
   const bytes = Uint8Array.from(atob(await desk.fs.readFile(cv.path, "base64")), c => c.charCodeAt(0));
   cvFile = new File([bytes], cv.name, {type: /\.pdf$/i.test(cv.name) ? "application/pdf" : /\.docx$/i.test(cv.name) ? DOCX : "text/plain"});
-  if (f.cvMode === "none"){ f.cvMode = "file"; wiz.cvAuto = 1; }
 }
 async function fillSources(dir, sep){ // copies of what there is to read, in a folder of their own; the person's own words come first
   const f = wiz.f, names = [], ext = (name, d) => (/\.(pdf|txt|md)$/i.exec(name || "") || [, d])[1].toLowerCase(); let warn = "";
@@ -3724,10 +3728,10 @@ function autofillHtml(){
     : a.li === "nolink" ? "Your LinkedIn page wasn't read: Chrome didn't connect to Claude. Open Chrome, check that the Claude extension is signed in, then press Read them again."
     : a.li === "failed" ? "Your LinkedIn page wasn't read this time. Press Read them again to try once more." : "";
   const st = a && a.busy ? `<p class="sm">${a.busy === "linkedin" ? "Reading your LinkedIn page in Chrome… about a minute. Leave its tab alone." : "Reading your CV… about 20 seconds."}${a.n ? ` ${a.n} filled in so far.` : ""} You can keep going.</p>`
-    : a && a.wait ? `<p class="sm">${a.n ? `✓ Filled in ${a.n} from your saved answers. ` : ""}The rest fills itself in the installed Worklaude app with full access turned on.</p>`
+    : a && a.wait ? `<p class="sm">${a.n ? `✓ Filled in ${a.n} from your saved answers. ` : ""}${accessOff() ? "" : "The rest fills itself in the installed Worklaude app with full access turned on."}</p>${accessOff() ? ACCESS_OFF : ""}`
     : a ? `${a.n || !a.nocv ? `<p class="sm">${a.n ? `✓ Filled in ${a.n}.` : "Nothing new to fill in was found."} ${a.left ? `${a.left} left for you, in the open groups below.` : "Nothing is left for you."} Change any answer you don't like.</p>` : ""}
       ${a.nocv ? `<p class="sm">There's no CV on this computer yet. Choose it under Your CV below and the form reads it.</p>` : ""}${liNote ? `<p class="sm">${liNote}</p>` : ""}${a.err ? `<p class="err-msg">${esc(a.err)}</p>` : ""}`
-    : `<p class="sm">${!can ? "It works in the installed Worklaude app with full access turned on." : !wiz.af ? "Starting…" : `✓ Your files were read earlier. ${left ? `${left} left for you, in the groups below.` : "Nothing is left for you."} Change any answer you don't like.`}</p>`;
+    : accessOff() ? ACCESS_OFF : `<p class="sm">${!can ? "It works in the installed Worklaude app with full access turned on." : !wiz.af ? "Starting…" : `✓ Your files were read earlier. ${left ? `${left} left for you, in the groups below.` : "Nothing is left for you."} Change any answer you don't like.`}</p>`;
   return `<div class="autofill"><b>This form fills itself</b>
     <p class="hint">From the answers you saved before, your CV and your LinkedIn page. You only change what you don't like.</p>${st}
     ${can && !(a && a.busy) ? `<div class="links"><button type="button" class="textbtn" data-wiz="autofill">Read them again</button></div>` : ""}</div>`;
@@ -3869,10 +3873,10 @@ const SCREENS = [
       ${field("locations", "Where? Cities, countries, or remote", "Berlin or remote")}
       ${field("companies", "Which employers do you want to work for? (optional)", "Airbus, Siemens, Deloitte", "Separate them with commas. Your shortlist looks at these employers first and tells you which ones it can't read.")}
       ${field("avoid", "Anything to avoid? (optional)", "unpaid roles, big consultancies")}
-      <div class="field">Your CV<div class="chks">${chk("cvMode", "In Google Drive", "radio", "cv", "drive")}${chk("cvMode", "On this computer", "radio", "cv", "file")}${chk("cvMode", "None", "radio", "cv", "none")}</div></div>
+      <div class="field">Your CV<div class="chks">${chk("cvMode", "On this computer", "radio", "cv", "file")}${chk("cvMode", "In Google Drive", "radio", "cv", "drive")}${chk("cvMode", "None", "radio", "cv", "none")}</div></div>
       ${f.cvMode === "drive" ? field("cvName", "Its exact file name in Google Drive", "CV 2026") : ""}
       ${f.cvMode === "file" ? `<div class="field">PDF, Word or text file<div class="filepick"><label class="btn">${cvFile || wiz.cv ? "Choose another" : "Choose file"}<input type="file" id="w-cvFile" accept=".pdf,.docx,.txt,.md,application/pdf" hidden></label>
-        <span>${cvFile ? "✓ " + esc(cvFile.name) : wiz.cv ? "✓ Saved earlier as " + esc(wiz.cv.title) : "No file chosen"}</span></div></div><p class="hint">It's saved to your Google Drive (in the feed folder) so the routine can read it.</p>` : ""}
+        <span>${cvFile ? "✓ " + esc(cvFile.name) : wiz.cv ? "✓ Saved earlier as " + esc(wiz.cv.title) : "No file chosen"}</span></div></div>${cvFile && accessOff() ? `<p class="sm"><b>Not read yet.</b> Full access is off.</p>${PERMS_BTN}` : ""}<p class="hint">It's saved to your Google Drive (in the feed folder) so the routine can read it.</p>` : ""}
     </fieldset>`, appFieldset());
     sec.push(`<fieldset class="fs"><legend>You</legend>${field("name", "Your first name (optional)", "Sam", "Shown on your feed." + (has("job-shortlist") ? " Your CV is saved under it if you pick a file above." : ""))}</fieldset>`);
     if (has("inbox-watch")) sec.push(`<fieldset class="fs">${legend(starterOf("inbox-watch"))}
@@ -3967,7 +3971,10 @@ function renderWizard(force){
   if (setHtml(box, html) && focusId){ const el = document.getElementById(focusId); if (el){ el.focus(); if (el.setSelectionRange && el.type === "text") try { el.setSelectionRange(el.value.length, el.value.length); } catch {} } }
 }
 async function wizAct(act, b){
-  if (act === "next") return goStep(wiz.step + 1);
+  if (act === "next"){ // a new version turned full access off: ask now (it must come straight from this press), so the form can read by itself
+    if (SCREENS[wiz.step].name === "pick" && wiz.picks.includes("job-shortlist") && canChat() && access === "prompt") pressAccess(() => {});
+    return goStep(wiz.step + 1);
+  }
   if (act === "back") return goStep(wiz.step - 1);
   if (act === "go") return goStep(Number(b.dataset.key));
   if (act === "install"){ // must be called straight from the click
@@ -4054,7 +4061,7 @@ document.addEventListener("change", ev => {
   else if (t.dataset.day){ const sc = wiz.sched[t.dataset.day], d = Number(t.value); sc.days = t.checked ? [...new Set(sc.days.concat(d))] : sc.days.filter(x => x !== d); }
   else if (t.id === "w-cvFile"){ cvFile = t.files && t.files[0] || null; wiz.cv = null; if (cvFile) setTimeout(() => selfFill(true), 0); } // a CV was chosen: read it
   else if (t.dataset.f && t.type === "checkbox"){ wiz.f[t.dataset.f] = t.checked; }
-  else if (t.dataset.f && t.type === "radio"){ wiz.f[t.dataset.f] = t.value; }
+  else if (t.dataset.f && t.type === "radio"){ wiz.f[t.dataset.f] = t.value; if (t.dataset.f === "cvMode") wiz.f.cvSet = 1; }
   else return;
   wizErr = ""; saveWiz(); document.querySelectorAll("#setup .werr").forEach(e => e.remove()); renderWizard(true);
 });
