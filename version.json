@@ -1,4 +1,4 @@
 {
-  "version": 12,
-  "what": "The setup form now turns on full access itself. A new version of the app turns full access off, and the form then read nothing. Now the Allow box comes up when the form opens, and the form has a Turn on full access button, then reads your CV and LinkedIn page by itself. Your CV starts at On this computer."
+  "version": 13,
+  "what": "In the setup, steps that are not done yet show a small dot. The open circles looked like buttons to select."
 }
